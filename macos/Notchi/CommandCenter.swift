@@ -14,6 +14,15 @@ final class TopCPUAppsMonitor {
     private var previousSystemTicks: [UInt32]?
     private var previousTaskCPU: [Int: UInt64] = [:]
     private var previousSampleAt: Date?
+    private var smoothedEnergy: [String: Double] = [:]
+    private var previousOrder: [String] = []
+
+    private struct RawApp {
+        var pid: Int
+        var name: String
+        var bundleID: String?
+        var policy: NSApplication.ActivationPolicy
+    }
 
     init(model: AppModel) {
         self.model = model
@@ -40,46 +49,113 @@ final class TopCPUAppsMonitor {
         guard !inFlight else { return }
         inFlight = true
         let selfPID = Int(ProcessInfo.processInfo.processIdentifier)
-        let apps: [(pid: Int, name: String, bundleID: String?, isAccessory: Bool)] = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular || $0.activationPolicy == .accessory }
-            .compactMap { app in
-                let name = app.localizedName ?? ""
-                if name.localizedCaseInsensitiveContains("Notchi") { return nil }
-                return (
-                    pid: Int(app.processIdentifier),
-                    name: name.isEmpty ? "App" : name,
-                    bundleID: app.bundleIdentifier,
-                    isAccessory: app.activationPolicy == .accessory
-                )
-            }
+        let apps: [RawApp] = NSWorkspace.shared.runningApplications.compactMap { app in
+            let name = app.localizedName ?? ""
+            guard !name.isEmpty else { return nil }
+            guard AppNoiseFilter.shouldSample(
+                name: name,
+                bundleIdentifier: app.bundleIdentifier,
+                activationPolicy: app.activationPolicy
+            ) else { return nil }
+            let pid = Int(app.processIdentifier)
+            guard pid != selfPID else { return nil }
+            return RawApp(
+                pid: pid,
+                name: name,
+                bundleID: app.bundleIdentifier,
+                policy: app.activationPolicy
+            )
+        }
         let prevSystem = previousSystemTicks
         let prevTasks = previousTaskCPU
         let prevAt = previousSampleAt
+        let priorSmooth = smoothedEnergy
+        let priorOrder = previousOrder
 
         queue.async { [weak self] in
             let system = DarwinCPU.systemLoad(previous: prevSystem)
             let taskSnap = DarwinCPU.taskSamples(for: apps.map(\.pid), previous: prevTasks, previousAt: prevAt)
             let memoryPercent = DarwinCPU.memoryPressurePercent()
 
-            var ranked: [TopCPUApp] = []
+            struct Aggregate {
+                var name: String
+                var bundleID: String?
+                var cpu: Double = 0
+                var memory: Double = 0
+                var primaryPID: Int
+                var isGUI: Bool
+                var familyKey: String
+            }
+
+            var families: [String: Aggregate] = [:]
             for app in apps {
-                guard app.pid != selfPID else { continue }
                 let stats = taskSnap.byPID[app.pid]
                 let cpu = stats?.cpuPercent ?? 0
                 let memoryMB = stats?.memoryMB ?? 0
+                let key = AppFamily.key(name: app.name, bundleIdentifier: app.bundleID)
+                let isHelper = AppNoiseFilter.isHelperProcess(name: app.name, bundleIdentifier: app.bundleID)
+                let isRegular = app.policy == .regular && !isHelper
+                let display = isRegular ? app.name : AppFamily.displayName(from: app.name)
+
+                if var existing = families[key] {
+                    existing.cpu += cpu
+                    existing.memory += memoryMB
+                    existing.bundleID = AppFamily.preferMainBundle(
+                        current: existing.bundleID,
+                        candidate: app.bundleID,
+                        candidateIsHelper: isHelper
+                    )
+                    if isRegular {
+                        existing.name = display
+                        existing.primaryPID = app.pid
+                        existing.isGUI = true
+                    } else if !existing.isGUI {
+                        existing.name = AppFamily.displayName(from: existing.name)
+                    }
+                    families[key] = existing
+                } else {
+                    families[key] = Aggregate(
+                        name: display,
+                        bundleID: app.bundleID,
+                        cpu: cpu,
+                        memory: memoryMB,
+                        primaryPID: app.pid,
+                        isGUI: isRegular || AppNoiseFilter.isKnownAIDaemon(name: app.name, bundleIdentifier: app.bundleID),
+                        familyKey: key
+                    )
+                }
+            }
+
+            var ranked: [TopCPUApp] = []
+            var nextSmooth = priorSmooth
+            for (key, agg) in families {
+                let rawScore = EnergyMetrics.impactScore(cpuPercent: agg.cpu, memoryMB: agg.memory)
+                let smoothed = StableEnergyRanker.smooth(previous: priorSmooth[key], raw: rawScore)
+                nextSmooth[key] = smoothed
+                var hasher = Hasher()
+                hasher.combine(key)
+                let stableID = abs(hasher.finalize())
                 ranked.append(TopCPUApp(
-                    id: app.pid,
-                    name: app.name,
-                    bundleIdentifier: app.bundleID,
-                    cpuPercent: cpu,
-                    memoryMB: memoryMB,
-                    isGUI: !app.isAccessory
+                    id: stableID == 0 ? agg.primaryPID : stableID,
+                    name: agg.name,
+                    bundleIdentifier: agg.bundleID,
+                    cpuPercent: agg.cpu,
+                    memoryMB: agg.memory,
+                    isGUI: agg.isGUI,
+                    primaryPID: agg.primaryPID,
+                    familyKey: key,
+                    smoothedEnergyImpact: smoothed
                 ))
             }
 
-            // Rank by energy impact (CPU + RAM/250) so idle high-RAM apps stay distinct — never flat bars.
-            ranked.sort { $0.energyImpactScore > $1.energyImpactScore }
+            ranked = ranked.filter(AppNoiseFilter.shouldDisplay)
+            ranked = StableEnergyRanker.sort(apps: ranked, previousOrder: priorOrder)
             let top = Array(ranked.prefix(8))
+            let nextOrder = top.map(\.familyKey)
+            // Drop smoothed keys that vanished so memory stays bounded.
+            let liveKeys = Set(families.keys)
+            nextSmooth = nextSmooth.filter { liveKeys.contains($0.key) }
+
             let now = Date()
             let sample = CPUSample(date: now, cpuPercent: system.percent, memoryPercent: memoryPercent)
 
@@ -89,6 +165,8 @@ final class TopCPUAppsMonitor {
                 self.previousSystemTicks = system.ticks
                 self.previousTaskCPU = taskSnap.rawCPU
                 self.previousSampleAt = now
+                self.smoothedEnergy = nextSmooth
+                self.previousOrder = nextOrder
                 self.model.cpu = system.percent
                 self.model.memoryPressurePercent = memoryPercent
                 self.model.memoryMB = Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576 * (memoryPercent / 100)
@@ -548,9 +626,18 @@ final class AIAgentsMonitor {
                         next[index].started = self.processStarts[next[index].id]
                     }
                 }
+                // Keep working agents first, then stable energy order (memory tiebreak) — no flicker.
                 self.model.aiAgents = next.sorted { lhs, rhs in
                     if lhs.working != rhs.working { return lhs.working && !rhs.working }
-                    return lhs.energyImpactScore > rhs.energyImpactScore
+                    let left = lhs.consumptionShareWeight
+                    let right = rhs.consumptionShareWeight
+                    let larger = max(left, right)
+                    if larger > 0.05, abs(left - right) / larger < 0.10 {
+                        return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+                    }
+                    if abs(left - right) > 0.001 { return left > right }
+                    if abs(lhs.memoryMB - rhs.memoryMB) > 0.5 { return lhs.memoryMB > rhs.memoryMB }
+                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
                 }
                 self.model.coding = next.filter(\.working).map {
                     CodingStatus(

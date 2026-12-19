@@ -115,13 +115,12 @@ final class AppModel: ObservableObject {
     }
 
     /// Live category rollups for the OS Pulse chips (AI / Dev / Browsers / …).
-    var appCategoryGroups: [AppCategoryGroup] {
-        EnergyMetrics.groupApps(topApps: topCPUApps, aiAgents: aiAgents)
-    }
+    @Published private(set) var appCategoryGroups: [AppCategoryGroup] = []
+    private var previousCategoryOrder: [AppCategory] = []
 
     /// System-wide energy tier from CPU pressure + top process energy scores.
     var systemEnergyTier: EnergyTier {
-        let topScore = topCPUApps.map(\.energyImpactScore).max() ?? 0
+        let topScore = topCPUApps.map(\.smoothedEnergyImpact).max() ?? 0
         let aiScore = aiAgents.map(\.energyImpactScore).max() ?? 0
         let combined = max(cpu * 0.35 + memoryPressurePercent * 0.08, topScore, aiScore)
         return EnergyTier.from(score: combined)
@@ -135,6 +134,15 @@ final class AppModel: ObservableObject {
             systemCPU: cpu,
             memoryPressure: memoryPressurePercent
         )
+    }
+
+    func refreshCategoryGroups() {
+        let groups = StableEnergyRanker.sortGroups(
+            EnergyMetrics.groupApps(topApps: topCPUApps, aiAgents: aiAgents),
+            previousOrder: previousCategoryOrder
+        )
+        previousCategoryOrder = groups.map(\.category)
+        appCategoryGroups = groups
     }
 
     var aiOptimizationTip: String {
@@ -343,6 +351,7 @@ final class AppModel: ObservableObject {
             if lhs.urgent != rhs.urgent { return lhs.urgent && !rhs.urgent }
             return lhs.timestamp > rhs.timestamp
         }
+        refreshCategoryGroups()
     }
 
     func showHUD(_ kind: HUDKind) {

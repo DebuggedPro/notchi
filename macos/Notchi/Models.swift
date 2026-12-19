@@ -395,6 +395,176 @@ struct AppCategoryGroup: Identifiable, Equatable {
     var memoryLabel: String { EnergyMetrics.formatMemory(memoryMB) }
 }
 
+/// Filters OS chrome / helpers that pollute the user-facing Top Apps list.
+enum AppNoiseFilter {
+    static let blockedNames: Set<String> = [
+        "loginwindow", "screenshot", "screenshotingestion", "zoomupdater",
+        "windowserver", "controlcenter", "notificationcenter", "dock",
+        "systemuiserver", "usereventagent", "spotlight", "coreservicesuiagent",
+        "universalcontrol", "airplayuiagent", "wifid", "bluetoothui",
+        "textinputmenuagent", "viewbridge", "powerchime", "storeuid"
+    ]
+
+    static let knownAIDaemons = ["ollama", "codex"]
+
+    static func isBlockedName(_ name: String) -> Bool {
+        let lower = name.lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: ".app", with: "")
+        if blockedNames.contains(lower) { return true }
+        if lower.contains("zoomupdater") || lower == "updater" { return true }
+        if lower.hasSuffix("updater") && !lower.contains("chrome") { return true }
+        return false
+    }
+
+    static func isFinder(_ name: String, bundleIdentifier: String?) -> Bool {
+        let lower = name.lowercased()
+        if lower == "finder" { return true }
+        return (bundleIdentifier ?? "").localizedCaseInsensitiveContains("com.apple.finder")
+    }
+
+    static func isKnownAIDaemon(name: String, bundleIdentifier: String?) -> Bool {
+        let haystack = [name, bundleIdentifier ?? ""].joined(separator: " ").lowercased()
+        return knownAIDaemons.contains(where: { haystack.contains($0) })
+    }
+
+    /// Whether a raw process should be sampled (helpers included for aggregation).
+    static func shouldSample(
+        name: String,
+        bundleIdentifier: String?,
+        activationPolicy: NSApplication.ActivationPolicy
+    ) -> Bool {
+        if name.localizedCaseInsensitiveContains("Notchi") { return false }
+        if isBlockedName(name) { return false }
+        if isFinder(name, bundleIdentifier: bundleIdentifier) { return true } // filtered later by CPU
+        if activationPolicy == .regular { return true }
+        if isKnownAIDaemon(name: name, bundleIdentifier: bundleIdentifier) { return true }
+        // Keep helpers / accessories so they can roll into the parent app family.
+        if isHelperProcess(name: name, bundleIdentifier: bundleIdentifier) { return true }
+        return false
+    }
+
+    static func isHelperProcess(name: String, bundleIdentifier: String?) -> Bool {
+        let lower = name.lowercased()
+        let bundle = (bundleIdentifier ?? "").lowercased()
+        if lower.contains("helper") || lower.contains("renderer") || lower.contains("gpu") { return true }
+        if bundle.contains(".helper") || bundle.contains(".renderer") || bundle.contains(".gpu") { return true }
+        if bundle.contains("plugin") || lower.contains("plugin") { return true }
+        return false
+    }
+
+    /// Drop aggregated noise rows (Finder only when idle).
+    static func shouldDisplay(app: TopCPUApp) -> Bool {
+        if isBlockedName(app.name) { return false }
+        if isFinder(app.name, bundleIdentifier: app.bundleIdentifier) {
+            return app.cpuPercent > 10
+        }
+        if !app.isGUI, !isKnownAIDaemon(name: app.name, bundleIdentifier: app.bundleIdentifier) {
+            return false
+        }
+        return true
+    }
+}
+
+/// Groups Chrome Helper / Cursor Helper / etc. into one user-facing app entry.
+enum AppFamily {
+    static func key(name: String, bundleIdentifier: String?) -> String {
+        if let bundle = bundleIdentifier?.lowercased(), !bundle.isEmpty {
+            var parts = bundle.split(separator: ".").map(String.init)
+            let strip: Set<String> = [
+                "helper", "renderer", "gpu", "plugin", "alerter", "updater",
+                "nativemessaging", "widgetkit", "widgets", "extension", "appex"
+            ]
+            while let last = parts.last, strip.contains(last) || last.hasPrefix("helper") {
+                parts.removeLast()
+            }
+            if parts.count >= 2 {
+                return parts.prefix(min(3, parts.count)).joined(separator: ".")
+            }
+            return bundle
+        }
+        return displayName(from: name).lowercased()
+    }
+
+    static func displayName(from name: String) -> String {
+        var cleaned = name
+        let suffixes = [
+            " Helper (Renderer)", " Helper (GPU)", " Helper (Plugin)",
+            " Helper", " Renderer", " GPU", " (Renderer)", " (GPU)"
+        ]
+        for suffix in suffixes {
+            if cleaned.hasSuffix(suffix) {
+                cleaned = String(cleaned.dropLast(suffix.count))
+            }
+            let lowerSuffix = suffix.lowercased()
+            if cleaned.lowercased().hasSuffix(lowerSuffix) {
+                cleaned = String(cleaned.dropLast(lowerSuffix.count))
+            }
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? name : cleaned
+    }
+
+    static func preferMainBundle(current: String?, candidate: String?, candidateIsHelper: Bool) -> String? {
+        if current == nil { return candidate }
+        guard let candidate else { return current }
+        if candidateIsHelper { return current }
+        if let current, AppNoiseFilter.isHelperProcess(name: "", bundleIdentifier: current) {
+            return candidate
+        }
+        return current
+    }
+}
+
+enum StableEnergyRanker {
+    /// Light exponential smoothing so energy rows do not flicker every 2s poll.
+    static func smooth(previous: Double?, raw: Double, alpha: Double = 0.38) -> Double {
+        guard let previous else { return raw }
+        return previous * (1 - alpha) + raw * alpha
+    }
+
+    /// Deterministic sort with 10% hysteresis against the previous order.
+    static func sort(
+        apps: [TopCPUApp],
+        previousOrder: [String]
+    ) -> [TopCPUApp] {
+        let orderIndex = Dictionary(uniqueKeysWithValues: previousOrder.enumerated().map { ($1, $0) })
+        return apps.sorted { lhs, rhs in
+            let left = lhs.smoothedEnergyImpact
+            let right = rhs.smoothedEnergyImpact
+            let larger = max(left, right)
+            if larger > 0.05, abs(left - right) / larger < 0.10 {
+                let li = orderIndex[lhs.familyKey] ?? Int.max
+                let ri = orderIndex[rhs.familyKey] ?? Int.max
+                if li != ri { return li < ri }
+            }
+            if abs(left - right) > 0.001 { return left > right }
+            if abs(lhs.memoryMB - rhs.memoryMB) > 0.5 { return lhs.memoryMB > rhs.memoryMB }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+    }
+
+    static func sortGroups(
+        _ groups: [AppCategoryGroup],
+        previousOrder: [AppCategory]
+    ) -> [AppCategoryGroup] {
+        let orderIndex = Dictionary(uniqueKeysWithValues: previousOrder.enumerated().map { ($1, $0) })
+        return groups.sorted { lhs, rhs in
+            let left = lhs.energyImpactScore
+            let right = rhs.energyImpactScore
+            let larger = max(left, right)
+            if larger > 0.05, abs(left - right) / larger < 0.10 {
+                let li = orderIndex[lhs.category] ?? Int.max
+                let ri = orderIndex[rhs.category] ?? Int.max
+                if li != ri { return li < ri }
+            }
+            if abs(left - right) > 0.001 { return left > right }
+            if abs(lhs.memoryMB - rhs.memoryMB) > 0.5 { return lhs.memoryMB > rhs.memoryMB }
+            return lhs.category.shortTitle < rhs.category.shortTitle
+        }
+    }
+}
+
 enum EnergyMetrics {
     /// CPU is the primary energy driver; resident memory still matters when CPU is idle.
     static func impactScore(cpuPercent: Double, memoryMB: Double) -> Double {
@@ -480,30 +650,32 @@ enum EnergyMetrics {
         }
         var buckets: [AppCategory: Bucket] = [:]
 
-        // Prefer AI agent telemetry for known assistants (more accurate naming / models).
+        // Prefer aggregated Top Apps (helpers rolled in) so Chrome/Cursor show true RAM.
         var claimedBundles = Set<String>()
         var claimedNames = Set<String>()
+        for app in topApps {
+            let category = AppCategory.classify(name: app.name, bundleIdentifier: app.bundleIdentifier)
+            var bucket = buckets[category] ?? Bucket()
+            bucket.count += 1
+            bucket.cpu += app.cpuPercent
+            bucket.memory += app.memoryMB
+            bucket.energy += max(app.smoothedEnergyImpact, app.energyImpactScore)
+            buckets[category] = bucket
+            if let bundle = app.bundleIdentifier { claimedBundles.insert(bundle.lowercased()) }
+            claimedNames.insert(app.name.lowercased())
+            claimedNames.insert(AppFamily.displayName(from: app.name).lowercased())
+        }
+
+        // Fill any AI assistants missing from the top list (still running, lower energy).
         for agent in aiAgents {
+            if let bundle = agent.bundleIdentifier, claimedBundles.contains(bundle.lowercased()) { continue }
+            if claimedNames.contains(agent.name.lowercased()) { continue }
             let category = AppCategory.classify(name: agent.name, bundleIdentifier: agent.bundleIdentifier)
             var bucket = buckets[category] ?? Bucket()
             bucket.count += 1
             bucket.cpu += agent.cpuPercent
             bucket.memory += agent.memoryMB
             bucket.energy += agent.energyImpactScore
-            buckets[category] = bucket
-            if let bundle = agent.bundleIdentifier { claimedBundles.insert(bundle.lowercased()) }
-            claimedNames.insert(agent.name.lowercased())
-        }
-
-        for app in topApps {
-            if let bundle = app.bundleIdentifier, claimedBundles.contains(bundle.lowercased()) { continue }
-            if claimedNames.contains(app.name.lowercased()) { continue }
-            let category = AppCategory.classify(name: app.name, bundleIdentifier: app.bundleIdentifier)
-            var bucket = buckets[category] ?? Bucket()
-            bucket.count += 1
-            bucket.cpu += app.cpuPercent
-            bucket.memory += app.memoryMB
-            bucket.energy += app.energyImpactScore
             buckets[category] = bucket
         }
 
@@ -517,17 +689,22 @@ enum EnergyMetrics {
                 energyImpactScore: bucket.energy
             )
         }
-        .sorted { $0.energyImpactScore > $1.energyImpactScore }
     }
 }
 
 struct TopCPUApp: Identifiable, Equatable {
+    /// Stable family identity (hash of family key) — does not change across helper PID churn.
     var id: Int
     var name: String
     var bundleIdentifier: String?
     var cpuPercent: Double
     var memoryMB: Double
     var isGUI: Bool
+    /// PID used for Switch / Quit (prefer the main GUI process).
+    var primaryPID: Int
+    var familyKey: String
+    /// Exponentially smoothed energy used for stable ranking (set by the monitor).
+    var smoothedEnergyImpact: Double
 
     var spike: Bool { cpuPercent >= 60 }
 
@@ -536,11 +713,16 @@ struct TopCPUApp: Identifiable, Equatable {
     }
 
     var energyTier: EnergyTier {
-        EnergyTier.from(score: energyImpactScore)
+        EnergyTier.from(score: max(energyImpactScore, smoothedEnergyImpact))
     }
 
     var category: AppCategory {
         AppCategory.classify(name: name, bundleIdentifier: bundleIdentifier)
+    }
+
+    /// Share weight for proportional bars — never collapses to empty when RAM is held.
+    var consumptionShareWeight: Double {
+        max(smoothedEnergyImpact, energyImpactScore, memoryMB / 200.0, 0.05)
     }
 }
 
@@ -649,10 +831,15 @@ struct AIAgentStatus: Identifiable, Equatable {
 
     /// Energy pill text: show active CPU when meaningfully busy, otherwise tier.
     var energyPillLabel: String {
-        if cpuPercent > 1 {
-            return String(format: "%.0f%%", cpuPercent)
+        if cpuPercent > 0.5 {
+            return String(format: cpuPercent < 10 ? "%.1f%%" : "%.0f%%", cpuPercent)
         }
         return energyTier.title
+    }
+
+    /// Share weight for proportional bars — RAM still counts when CPU is idle.
+    var consumptionShareWeight: Double {
+        max(energyImpactScore, memoryMB / 200.0, 0.05)
     }
 
     var tokenSummary: String {

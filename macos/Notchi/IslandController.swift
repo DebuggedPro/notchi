@@ -190,12 +190,13 @@ private enum NotchSizeCalculator {
         h += 34 // segmented tab bar
         switch model.notchTab {
         case .today:
-            // Compact OS Pulse: energy + upcoming (~96) + category chips (~34) + tip (~28)
-            h += 168
-            if !model.appCategoryGroups.isEmpty { h += 8 }
+            // Compact OS Pulse ~ Media height: energy+upcoming (~96) + optional connect (~32) + share (~40) + tip (~28)
+            h += 172
+            if !model.todayOverview.calendarAuthorized || !model.todayOverview.remindersAuthorized { h += 34 }
+            if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
-            // Sparkline+donut row (108) + group pills (~32) + single-line apps (~30 each) + tip (~28)
-            h += 108 + 32 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 30) + 28
+            // Sparkline (~68) + grouped share (~56) + single-line apps (~30 each) + tip (~28)
+            h += 68 + 56 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 30) + 28
         case .ai:
             // Compact header (~74) + 2-col tiles (~56 each row) + tip (~28)
             let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
@@ -212,10 +213,12 @@ private enum NotchSizeCalculator {
             h += 380
         }
         h += 16 // bottom padding
-        // Keep Today / CPU / AI crisp (~300–400) while Settings/Media can still grow.
+        // Keep Today / CPU / AI crisp (~300–400, Today nearer Media) while Settings/Media can still grow.
         let tabCap: CGFloat
         switch model.notchTab {
-        case .today, .activity, .ai:
+        case .today:
+            tabCap = 350
+        case .activity, .ai:
             tabCap = 400
         default:
             tabCap = NotchMotion.maxNotchHeight
@@ -889,7 +892,7 @@ struct IslandView: View {
                 if !cpuApps.isEmpty {
                     HStack(spacing: -4) {
                         ForEach(cpuApps) { app in
-                            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 14)
+                            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 14)
                                 .overlay {
                                     if app.spike {
                                         Circle()

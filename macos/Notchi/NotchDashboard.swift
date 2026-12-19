@@ -127,20 +127,19 @@ struct NotchTodayTab: View {
     var body: some View {
         let overview = model.todayOverview
         let groups = model.appCategoryGroups
+        let needsConnect = !overview.calendarAuthorized || !overview.remindersAuthorized
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
                 energyPulseCard
                 upcomingSessionsCard(overview)
             }
 
+            if needsConnect {
+                connectStrip(overview)
+            }
+
             if !groups.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(groups) { group in
-                            categoryChip(group)
-                        }
-                    }
-                }
+                groupedShareBar(groups: groups)
             }
 
             NotchOSTipFooter(tip: model.osOptimizationTip)
@@ -148,12 +147,12 @@ struct NotchTodayTab: View {
     }
 
     private var energyPulseCard: some View {
-        let topApp = model.topCPUApps.max(by: { $0.energyImpactScore < $1.energyImpactScore })
+        let topApp = model.topCPUApps.max(by: { $0.smoothedEnergyImpact < $1.smoothedEnergyImpact })
         let topAI = model.aiAgents.max(by: { $0.energyImpactScore < $1.energyImpactScore })
         let topName: String?
         let topMemory: Double?
         if let topApp, let topAI {
-            if topApp.energyImpactScore >= topAI.energyImpactScore {
+            if topApp.smoothedEnergyImpact >= topAI.energyImpactScore {
                 topName = topApp.name
                 topMemory = topApp.memoryMB
             } else {
@@ -181,16 +180,16 @@ struct NotchTodayTab: View {
                 ZStack {
                     Circle()
                         .stroke(Color.white.opacity(0.08), lineWidth: 5)
-                        .frame(width: 44, height: 44)
                     Circle()
                         .trim(from: 0, to: CGFloat(min(1, model.cpu / 100)))
                         .stroke(NotchPalette.energy(tier), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .frame(width: 44, height: 44)
                     Text(String(format: "%.0f%%", model.cpu))
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                 }
+                .frame(width: 44, height: 44)
+                .padding(4) // keep stroke fully inside the card — never clipped
                 VStack(alignment: .leading, spacing: 2) {
                     Text("RAM \(String(format: "%.0f%%", model.memoryPressurePercent))")
                         .font(.system(size: 11, weight: .semibold))
@@ -209,7 +208,7 @@ struct NotchTodayTab: View {
             }
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
         .frostedGlassCard(radius: 12)
     }
 
@@ -225,35 +224,50 @@ struct NotchTodayTab: View {
                 }
             }
 
-            if !overview.calendarAuthorized {
-                Text("Calendar stays private until you connect.")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(2)
-                NotchConnectPill(title: "Connect Calendar") {
-                    model.todayMonitor.requestCalendarAccess()
-                }
-            } else {
+            if overview.calendarAuthorized {
                 let upcoming = overview.meetings.filter { !$0.isAllDay && $0.end > Date() }.prefix(2)
                 if upcoming.isEmpty {
-                    Text("No more meetings today")
+                    Text("No meetings booked")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
-                    if !overview.remindersAuthorized {
-                        NotchConnectPill(title: "Connect Reminders") {
-                            model.todayMonitor.requestRemindersAccess()
-                        }
-                    }
                 } else {
                     ForEach(Array(upcoming)) { meeting in
                         compactMeetingRow(meeting)
                     }
                 }
+            } else {
+                Text("Connect Calendar for sessions")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
             }
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
         .frostedGlassCard(radius: 12)
+    }
+
+    private func connectStrip(_ overview: TodayOverview) -> some View {
+        HStack(spacing: 8) {
+            Text("Calendar & Reminders")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if !overview.calendarAuthorized {
+                NotchConnectPill(title: "Calendar") {
+                    model.todayMonitor.requestCalendarAccess()
+                }
+            }
+            if !overview.remindersAuthorized {
+                NotchConnectPill(title: "Reminders") {
+                    model.todayMonitor.requestRemindersAccess()
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frostedGlassCard(radius: 10)
     }
 
     private func compactMeetingRow(_ meeting: TodayMeeting) -> some View {
@@ -271,19 +285,36 @@ struct NotchTodayTab: View {
         }
     }
 
-    private func categoryChip(_ group: AppCategoryGroup) -> some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(NotchPalette.category(group.category))
-                .frame(width: 6, height: 6)
-            Text("\(group.category.shortTitle) · \(group.appCount) · \(group.memoryLabel)")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
+    private func groupedShareBar(groups: [AppCategoryGroup]) -> some View {
+        let total = max(groups.map(\.memoryMB).reduce(0, +), 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                HStack(spacing: 2) {
+                    ForEach(groups) { group in
+                        Capsule()
+                            .fill(NotchPalette.category(group.category))
+                            .frame(width: max(6, proxy.size.width * CGFloat(group.memoryMB / total)))
+                    }
+                }
+            }
+            .frame(height: 10)
+            .padding(.vertical, 2)
+
+            HStack(spacing: 8) {
+                ForEach(groups.prefix(4)) { group in
+                    HStack(spacing: 4) {
+                        Circle().fill(NotchPalette.category(group.category)).frame(width: 5, height: 5)
+                        Text("\(group.category.shortTitle) \(group.memoryLabel)")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                }
+            }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
-        .overlay(Capsule().strokeBorder(NotchPalette.category(group.category).opacity(0.28), lineWidth: 0.8))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frostedGlassCard(radius: 10)
     }
 }
 
@@ -291,17 +322,12 @@ struct NotchTodayTab: View {
 
 struct NotchActivityTab: View {
     @ObservedObject var model: AppModel
-    @State private var selectedApp: String?
-
-    private struct ShareSlice: Identifiable {
-        var id: String
-        var name: String
-        var value: Double
-        var color: Color
-    }
 
     var body: some View {
         let groups = model.appCategoryGroups
+        let apps = model.topCPUApps
+        let totalWeight = max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
+
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 NotchSectionLabel(text: "Live CPU")
@@ -312,69 +338,25 @@ struct NotchActivityTab: View {
                 NotchEnergyPill(tier: model.systemEnergyTier)
             }
 
-            HStack(alignment: .center, spacing: 8) {
-                cpuSparkline
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 92)
-                    .padding(8)
-                    .frostedGlassCard(radius: 12)
-
-                Chart(shareSlices) { slice in
-                    SectorMark(
-                        angle: .value("Share", max(slice.value, 0.05)),
-                        innerRadius: .ratio(0.55),
-                        angularInset: 1.5
-                    )
-                    .cornerRadius(3)
-                    .foregroundStyle(slice.color)
-                    .opacity(selectedApp == nil || selectedApp == slice.id ? 1 : 0.35)
-                }
-                .chartLegend(.hidden)
-                .frame(width: 92, height: 92)
-                .padding(8)
+            cpuSparkline
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
                 .frostedGlassCard(radius: 12)
-                .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        let slices = shareSlices
-                        if let current = selectedApp,
-                           let index = slices.firstIndex(where: { $0.id == current }) {
-                            selectedApp = slices[(index + 1) % slices.count].id
-                        } else {
-                            selectedApp = slices.first?.id
-                        }
-                    }
-                }
-            }
-            .frame(height: 108)
 
             if !groups.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(groups.prefix(5)) { group in
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(NotchPalette.category(group.category))
-                                    .frame(width: 6, height: 6)
-                                Text("\(group.category.shortTitle) · \(String(format: "%.0f%%", group.cpuPercent)) · \(group.memoryLabel)")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.82))
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.08)))
-                        }
-                    }
-                }
+                groupedConsumptionGraph(groups)
             }
 
-            if model.topCPUApps.isEmpty {
+            if apps.isEmpty {
                 Text("Sampling CPU…")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             } else {
                 VStack(spacing: 3) {
-                    ForEach(model.topCPUApps.prefix(6)) { app in
-                        compactCPURow(app)
+                    ForEach(apps.prefix(6)) { app in
+                        compactCPURow(app, totalWeight: totalWeight)
                     }
                 }
             }
@@ -383,26 +365,44 @@ struct NotchActivityTab: View {
         }
     }
 
-    private var shareSlices: [ShareSlice] {
-        let groups = model.appCategoryGroups
-        if !groups.isEmpty {
-            return groups.prefix(5).enumerated().map { index, group in
-                ShareSlice(
-                    id: group.category.rawValue,
-                    name: group.category.shortTitle,
-                    value: max(group.energyImpactScore, 0.05),
-                    color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
-                )
+    private func groupedConsumptionGraph(_ groups: [AppCategoryGroup]) -> some View {
+        let totalMemory = max(groups.map(\.memoryMB).reduce(0, +), 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                NotchSectionLabel(text: "Grouped consumption")
+                Spacer()
+            }
+            GeometryReader { proxy in
+                HStack(spacing: 2) {
+                    ForEach(groups) { group in
+                        Capsule()
+                            .fill(NotchPalette.category(group.category))
+                            .frame(width: max(8, proxy.size.width * CGFloat(group.memoryMB / totalMemory)))
+                            .help("\(group.category.title): \(group.memoryLabel) · \(group.energyTier.title)")
+                    }
+                }
+            }
+            .frame(height: 12)
+            .padding(.vertical, 1)
+
+            HStack(spacing: 8) {
+                ForEach(groups.prefix(4)) { group in
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(NotchPalette.category(group.category))
+                            .frame(width: 6, height: 6)
+                        Text("\(group.category.shortTitle) \(group.memoryLabel)")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .lineLimit(1)
+                        NotchEnergyPill(tier: group.energyTier)
+                    }
+                }
+                Spacer(minLength: 0)
             }
         }
-        return model.topCPUApps.prefix(5).enumerated().map { index, app in
-            ShareSlice(
-                id: "\(app.id)",
-                name: app.name,
-                value: max(app.energyImpactScore, 0.05),
-                color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
-            )
-        }
+        .padding(10)
+        .frostedGlassCard(radius: 12)
     }
 
     private var cpuSparkline: some View {
@@ -452,37 +452,68 @@ struct NotchActivityTab: View {
             }
         }
         .chartYScale(domain: 0...100)
+        .padding(.leading, 2)
+        .clipped()
     }
 
-    private func compactCPURow(_ app: TopCPUApp) -> some View {
-        Button {
-            AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.id)
-        } label: {
-            HStack(spacing: 8) {
-                NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 16)
-                Text(app.name)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(String(format: "%.0f%%", app.cpuPercent))
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(app.spike ? NotchPalette.orange : .white.opacity(0.7))
-                    .frame(width: 34, alignment: .trailing)
-                Text(EnergyMetrics.formatMemory(app.memoryMB))
-                    .font(.system(size: 10, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .frame(width: 52, alignment: .trailing)
-                NotchEnergyPill(
-                    tier: app.energyTier,
-                    label: app.cpuPercent > 1 ? String(format: "%.0f%%", app.cpuPercent) : app.energyTier.title
-                )
+    private func compactCPURow(_ app: TopCPUApp, totalWeight: Double) -> some View {
+        let share = CGFloat(min(1, app.consumptionShareWeight / totalWeight))
+        return HStack(spacing: 8) {
+            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 16)
+            Text(app.name)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .frame(minWidth: 72, maxWidth: 110, alignment: .leading)
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(NotchPalette.category(app.category).opacity(0.85))
+                        .frame(width: max(4, proxy.size.width * share))
+                }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
+            .frame(height: 6)
+
+            Text(EnergyMetrics.formatMemory(app.memoryMB))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: 52, alignment: .trailing)
+
+            NotchEnergyPill(
+                tier: app.energyTier,
+                label: app.cpuPercent > 0.5
+                    ? String(format: app.cpuPercent < 10 ? "%.1f%%" : "%.0f%%", app.cpuPercent)
+                    : app.energyTier.title
+            )
+
+            Button {
+                AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID)
+            } label: {
+                Text("Switch")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(.white.opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                AppIconLookup.quit(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID)
+            } label: {
+                Text("Quit")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.white.opacity(0.04))
@@ -519,6 +550,7 @@ struct NotchAITab: View {
                         intensity: max(0.12, agents.map(\.cpuPercent).reduce(0, +) / 50)
                     )
                     .frame(width: 48, height: 48)
+                    .padding(2) // keep 3D orbital fully inside the header card
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(agents.isEmpty ? "No AI Live" : "\(liveCount) AI Live")
@@ -541,11 +573,12 @@ struct NotchAITab: View {
                                 ForEach(segments) { segment in
                                     Capsule()
                                         .fill(segment.color)
-                                        .frame(width: max(4, proxy.size.width * CGFloat(segment.weight / total)))
+                                        .frame(width: max(6, proxy.size.width * CGFloat(segment.weight / total)))
                                 }
                             }
                         }
                         .frame(height: 10)
+                        .padding(.vertical, 1)
 
                         HStack(spacing: 8) {
                             ForEach(segments.prefix(3)) { segment in
@@ -588,14 +621,14 @@ struct NotchAITab: View {
 
     private func shareSegments(_ agents: [AIAgentStatus]) -> [ShareSegment] {
         agents
-            .sorted { $0.energyImpactScore > $1.energyImpactScore }
+            .sorted { $0.consumptionShareWeight > $1.consumptionShareWeight }
             .prefix(5)
             .enumerated()
             .map { index, agent in
                 ShareSegment(
                     id: agent.id,
                     name: agent.name,
-                    weight: max(agent.energyImpactScore, agent.memoryMB / 250.0, 0.08),
+                    weight: agent.consumptionShareWeight,
                     color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
                 )
             }
