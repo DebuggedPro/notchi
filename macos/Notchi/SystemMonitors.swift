@@ -362,20 +362,17 @@ final class SystemMonitors: NSObject {
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
             URLQueryItem(name: "longitude", value: String(longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
-            URLQueryItem(name: "temperature_unit", value: model.settings.data.weatherUnits.queryValue)
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "temperature_unit", value: model.settings.data.weatherUnits.queryValue),
+            URLQueryItem(name: "timezone", value: "auto")
         ]
         guard let url = components?.url else { return }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let decoded = try JSONDecoder().decode(ForecastResponse.self, from: data)
             model.weatherText = "\(Int(decoded.current.temperature_2m.rounded()))°"
-            model.weatherSymbol = WeatherSymbols.symbol(for: decoded.current.weather_code)
-            if model.weatherDetail.isEmpty || model.weatherDetail.hasPrefix("WeatherKit") {
-                model.weatherDetail = "Open-Meteo"
-            } else if !model.weatherDetail.contains("Open-Meteo") {
-                model.weatherDetail = "Open-Meteo"
-            }
+            model.weatherSymbol = WeatherSymbols.symbol(for: decoded.current.weather_code, isDay: decoded.current.is_day != 0)
+            model.weatherDetail = "Open-Meteo"
         } catch {
             model.weatherDetail = error.localizedDescription
         }
@@ -394,6 +391,7 @@ private struct ForecastResponse: Decodable {
     struct Current: Decodable {
         var temperature_2m: Double
         var weather_code: Int
+        var is_day: Int?
     }
     var current: Current
 }
@@ -407,10 +405,10 @@ private struct GeoResponse: Decodable {
 }
 
 enum WeatherSymbols {
-    static func symbol(for code: Int) -> String {
+    static func symbol(for code: Int, isDay: Bool = true) -> String {
         switch code {
-        case 0: return "sun.max.fill"
-        case 1, 2: return "cloud.sun.fill"
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1, 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
         case 3: return "cloud.fill"
         case 45, 48: return "cloud.fog.fill"
         case 51, 53, 55, 61, 63, 65, 80, 81, 82: return "cloud.rain.fill"

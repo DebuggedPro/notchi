@@ -50,7 +50,7 @@ struct SettingsData: Codable, Equatable {
     var showWeather: Bool = false
     var weatherUnits: WeatherUnits = .celsius
     var weatherCity: String = ""
-    var preferWeatherKit: Bool = true
+    var preferWeatherKit: Bool = false
     /// Master switch for the in-app lock screen. Off until the user enables it after setting a password.
     var lockScreenEnabled: Bool = false
     var autoLock: AutoLockChoice = .never

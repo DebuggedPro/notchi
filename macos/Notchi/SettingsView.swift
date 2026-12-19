@@ -446,8 +446,8 @@ struct SettingsView: View {
         form("Weather", symbol: "cloud") {
             toggle("Show weather", $settings.data.showWeather)
             picker("Units", selection: $settings.data.weatherUnits) { Text($0.title).tag($0) }
-            toggle("Try WeatherKit first", $settings.data.preferWeatherKit)
-            TextField("City (leave empty to use location)", text: $settings.data.weatherCity)
+            toggle("Try WeatherKit first (optional)", $settings.data.preferWeatherKit)
+            TextField("City (recommended — uses Open-Meteo geocoding, no Location permission)", text: $settings.data.weatherCity)
             HStack {
                 Button("Refresh") {
                     if settings.data.weatherCity.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -459,7 +459,7 @@ struct SettingsView: View {
                 Button("Grant Location") { model.system.requestLocationWeather() }
             }
             Text("\(model.weatherText) · \(model.weatherDetail)").foregroundStyle(.secondary)
-            Text("Location is requested only when you refresh with an empty city or tap Grant Location — never at launch. Prefer entering a city to skip Location entirely.")
+            Text("Weather is powered by Open-Meteo (free, no API key). Enter a city to fetch forecasts with zero macOS Location permission. Location is only requested if you refresh with an empty city or tap Grant Location — never at launch.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -770,7 +770,7 @@ enum SettingIndex {
         ("Volume brightness indicator sensory", .sensory),
         ("Battery charging low power alert", .battery),
         ("Focus Do Not Disturb", .focus),
-        ("Weather city units WeatherKit", .weather),
+        ("Weather city units Open-Meteo WeatherKit", .weather),
         ("Lock screen widgets card position clock depth motion art wallpaper auto-lock", .lockScreen),
         ("Lock password", .lockScreen),
         ("Face ID enroll delete retrain liveness", .face),

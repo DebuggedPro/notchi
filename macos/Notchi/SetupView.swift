@@ -238,7 +238,7 @@ private enum SetupPermission {
         case .bluetooth:
             return "Needed to read AirPods or Beats battery levels in the notch. You can skip if you do not use headphones widgets."
         case .location:
-            return "Used only for Weather when you have not entered a city. Skip and type a city in Settings to avoid Location entirely."
+            return "Optional for Weather near you. Prefer skipping and typing a city in Settings — Open-Meteo geocoding needs no Location permission."
         case .accessibility:
             return "Required for corner gestures such as Close Tab and Close Window. Quit App and Hide App work without it."
         case .focus:
