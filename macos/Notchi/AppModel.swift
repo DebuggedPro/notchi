@@ -159,13 +159,35 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func lockNow(automatic: Bool) {
-        guard !locked else { return }
+    /// Returns whether the lock screen was shown. Never locks without Lock Screen enabled and a user-set password.
+    @discardableResult
+    func lockNow(automatic: Bool) -> Bool {
+        guard !locked else { return true }
+        guard settings.data.lockScreenEnabled, PasswordVault.isSet else {
+            if !automatic {
+                let reason: String
+                if !PasswordVault.isSet {
+                    reason = "Set a lock password in Settings before locking the screen"
+                } else {
+                    reason = "Enable Lock Screen in Settings first"
+                }
+                showHUD(.message(reason))
+                lastGestureStatus = reason
+                page = .lockScreen
+                openSettings?()
+            }
+            return false
+        }
         if automatic {
-            guard settings.data.lockEnabled else { return }
             faceSuspended = true
         }
         locked = true
+        return true
+    }
+
+    /// True when the in-app lock screen is allowed to engage.
+    var canLockScreen: Bool {
+        settings.data.lockScreenEnabled && PasswordVault.isSet
     }
 
     /// Hides the lock screen only after a check has already succeeded.

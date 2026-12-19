@@ -40,7 +40,7 @@ final class LockScreenController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
         self.window = window
-        if !model.faceSuspended && model.face.isEnrolled {
+        if model.settings.data.faceUnlockEnabled, !model.faceSuspended, model.face.isEnrolled {
             model.face.startUnlock()
         }
     }
@@ -225,7 +225,7 @@ struct LockScreenView: View {
             Text(model.faceSuspended ? "Touch ID or password is required before Face ID" : "Touch ID or Enter Password")
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.7))
-            if model.face.isEnrolled && !model.faceSuspended && model.face.challenge.isEmpty {
+            if model.settings.data.faceUnlockEnabled, model.face.isEnrolled, !model.faceSuspended, model.face.challenge.isEmpty {
                 Button("Use Face ID") { model.face.startUnlock() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))

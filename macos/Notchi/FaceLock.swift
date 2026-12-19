@@ -59,11 +59,25 @@ final class FaceLockManager: ObservableObject {
     }
 
     func startEnrollment() {
+        guard model.settings.data.lockScreenEnabled, PasswordVault.isSet else {
+            status = "Set a lock password and enable Lock Screen first"
+            challenge = ""
+            return
+        }
+        guard model.settings.data.faceUnlockEnabled else {
+            status = "Enable Face Unlock in Settings first"
+            challenge = ""
+            return
+        }
         begin(.enroll)
         challenge = "Look at the camera and blink, then turn your head."
     }
 
     func startUnlock() {
+        guard model.settings.data.faceUnlockEnabled else {
+            challenge = "Face Unlock is turned off in Settings."
+            return
+        }
         guard isEnrolled, !model.faceSuspended else {
             challenge = "Use Touch ID or your password before Face ID."
             return

@@ -246,6 +246,10 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button("Grant Accessibility") {
+                    _ = CornerGestureManager.requestAccessibilityPrompt()
+                    model.gestures.refreshAccessibility()
+                }
                 Button("Open Accessibility Settings") {
                     CornerGestureManager.openAccessibilitySettings()
                 }
@@ -411,8 +415,17 @@ struct SettingsView: View {
     private var battery: some View {
         form("Battery", symbol: "bolt") {
             toggle("Show battery", $settings.data.showBattery)
-            toggle("Charging alerts", $settings.data.chargingAlerts)
-            toggle("Low battery alerts", $settings.data.lowBatteryAlerts)
+            toggle("Charging alerts", $settings.data.chargingAlerts) {
+                if settings.data.chargingAlerts { model.system.requestNotificationAccess() }
+            }
+            toggle("Low battery alerts", $settings.data.lowBatteryAlerts) {
+                if settings.data.lowBatteryAlerts { model.system.requestNotificationAccess() }
+            }
+            if !settings.data.notificationsEnabled {
+                Button("Grant Notifications") { model.system.requestNotificationAccess() }
+                Text("Notifications are only requested when you grant them here or enable an alert above — never at launch.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Slider(value: $settings.data.lowBatteryThreshold, in: 5...50, step: 1) { Text("Low battery threshold") }
             Text(model.batteryPercent.map { "\($0)% \(model.charging ? "charging" : "on battery") \(model.lowPower ? "· Low Power Mode" : "")" } ?? "No battery")
                 .foregroundStyle(.secondary)
@@ -423,8 +436,8 @@ struct SettingsView: View {
         form("Focus", symbol: "moon") {
             toggle("Show Focus", $settings.data.showFocus)
             toggle("Manual Focus flag", $settings.data.focusManual)
-            Button("Request Focus access") { model.system.requestFocusAccess() }
-            Text(model.focusAuthorized ? "Focus status is available." : "Focus status needs permission. Until then the manual flag is what the widget shows.")
+            Button("Grant Focus access") { model.system.requestFocusAccess() }
+            Text(model.focusAuthorized ? "Focus status is available." : "Focus status needs permission. Until then the manual flag is what the widget shows. The system prompt appears only when you tap Grant.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -435,16 +448,47 @@ struct SettingsView: View {
             picker("Units", selection: $settings.data.weatherUnits) { Text($0.title).tag($0) }
             toggle("Try WeatherKit first", $settings.data.preferWeatherKit)
             TextField("City (leave empty to use location)", text: $settings.data.weatherCity)
-            Button("Refresh") { model.system.requestWeather() }
+            HStack {
+                Button("Refresh") {
+                    if settings.data.weatherCity.trimmingCharacters(in: .whitespaces).isEmpty {
+                        model.system.requestLocationWeather()
+                    } else {
+                        model.system.requestWeather()
+                    }
+                }
+                Button("Grant Location") { model.system.requestLocationWeather() }
+            }
             Text("\(model.weatherText) · \(model.weatherDetail)").foregroundStyle(.secondary)
-            Text("WeatherKit runs when the app has the WeatherKit capability. Otherwise the reading comes from Open-Meteo using approximate coordinates.").font(.footnote).foregroundStyle(.secondary)
+            Text("Location is requested only when you refresh with an empty city or tap Grant Location — never at launch. Prefer entering a city to skip Location entirely.")
+                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
     private var lock: some View {
         form("Lock Screen", symbol: "lock") {
-            toggle("Allow lock screen", $settings.data.lockEnabled)
-            picker("Auto-lock", selection: $settings.data.autoLock) { Text($0.title).tag($0) }
+            let passwordReady = PasswordVault.isSet || settings.data.passwordIsSet
+            if !passwordReady {
+                Text("Set a lock password first to enable Lock Screen and Face Unlock.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.orange)
+            }
+            Toggle("Enable Lock Screen", isOn: Binding(
+                get: { settings.data.lockScreenEnabled },
+                set: { newValue in
+                    guard passwordReady || !newValue else { return }
+                    settings.data.lockScreenEnabled = newValue
+                    if !newValue {
+                        settings.data.faceUnlockEnabled = false
+                        settings.data.autoLock = .never
+                    }
+                }
+            ))
+            .disabled(!passwordReady)
+            Picker("Auto-lock", selection: $settings.data.autoLock) {
+                ForEach(AutoLockChoice.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .disabled(!passwordReady || !settings.data.lockScreenEnabled)
             toggle("Widgets", $settings.data.lockWidgets)
             picker("Card position", selection: $settings.data.cardPosition) { Text($0.title).tag($0) }
             picker("Clock", selection: $settings.data.clockStyle) { Text($0.title).tag($0) }
@@ -453,32 +497,56 @@ struct SettingsView: View {
             TextField("Motion art folder", text: $settings.data.motionFolder)
             picker("Wallpaper", selection: $settings.data.wallpaperSource) { Text($0.title).tag($0) }
             Button("Lock now") { model.lockNow(automatic: false) }
+                .disabled(!model.canLockScreen)
             SecureField("New lock password", text: $password)
             SecureField("Repeat password", text: $passwordAgain)
             Button("Save password") { savePassword() }
-            Text("This password only unlocks the in-app lock screen. It is stored as a PBKDF2 hash in the Keychain. Touch ID and the Mac password stay available. This screen does not replace FileVault or the login window.")
+            Text("This password only unlocks the in-app lock screen. It is stored as a PBKDF2 hash in the Keychain. Touch ID and the Mac password stay available. Notchi never locks without a password you set here.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
     private var face: some View {
         form("Face ID", symbol: "faceid") {
+            let passwordReady = PasswordVault.isSet || settings.data.passwordIsSet
+            if !passwordReady || !settings.data.lockScreenEnabled {
+                Text("Set a lock password first to enable Lock Screen and Face Unlock.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.orange)
+            }
+            Toggle("Enable Face Unlock", isOn: Binding(
+                get: { settings.data.faceUnlockEnabled },
+                set: { newValue in
+                    guard passwordReady, settings.data.lockScreenEnabled else { return }
+                    settings.data.faceUnlockEnabled = newValue
+                    if !newValue { model.face.stop() }
+                }
+            ))
+            .disabled(!passwordReady || !settings.data.lockScreenEnabled)
             Text(model.face.status)
             Text(model.face.challenge).foregroundStyle(.secondary)
-            CameraPreview(session: model.face.camera.session).frame(width: 220, height: 140).clipShape(RoundedRectangle(cornerRadius: 16))
-            HStack {
-                Button(model.face.isEnrolled ? "Retrain" : "Enroll") { model.face.startEnrollment() }
-                Button("Stop") { model.face.stop() }
-                Button("Delete face data") { model.face.delete() }
+            if settings.data.faceUnlockEnabled {
+                CameraPreview(session: model.face.camera.session).frame(width: 220, height: 140).clipShape(RoundedRectangle(cornerRadius: 16))
+                HStack {
+                    Button(model.face.isEnrolled ? "Retrain" : "Enroll") { model.face.startEnrollment() }
+                    Button("Stop") { model.face.stop() }
+                    Button("Delete face data") { model.face.delete() }
+                }
             }
-            Text("Only a Vision feature print is kept, in the Keychain, on this Mac. Camera frames are discarded. A blink and a head turn are required so a still photo fails, and a large rectangle around the face is rejected as a screen. After auto-lock, Touch ID or a password is required before Face ID works again. Macs do not have a TrueDepth camera; Touch ID remains the stronger check.")
+            Text("Camera access is requested only when you enroll. Only a Vision feature print is kept in the Keychain. After auto-lock, Touch ID or a password is required before Face ID works again.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
     private var accessories: some View {
         form("Accessories", symbol: "airpodspro") {
-            toggle("Show headphones", $settings.data.showAirPods)
+            toggle("Show headphones", $settings.data.showAirPods) {
+                if settings.data.showAirPods {
+                    model.system.refreshAirPodsFromSettings()
+                }
+            }
+            Text("Bluetooth is queried only after you enable Show headphones — never at launch.")
+                .font(.footnote).foregroundStyle(.secondary)
             Text(model.airpodsName ?? "No AirPods or Beats device found").font(.headline)
             Text(model.airpods?.summary ?? "").foregroundStyle(.secondary)
             HStack {

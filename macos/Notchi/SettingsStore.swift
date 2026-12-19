@@ -23,7 +23,7 @@ struct SettingsData: Codable, Equatable {
     var eqRouteExperimental: Bool = false
     var eqCurves: [String: EQCurve] = [:]
     var eqApp: String = "default"
-    var portalEnabled: Bool = true
+    var portalEnabled: Bool = false
     var portalEffect: PortalEffect = .glass
     var shareClipboard: Bool = true
     var pairedDeviceIDs: [String] = []
@@ -47,25 +47,29 @@ struct SettingsData: Codable, Equatable {
     var lowBatteryThreshold: Double = 20
     var showFocus: Bool = true
     var focusManual: Bool = false
-    var showWeather: Bool = true
+    var showWeather: Bool = false
     var weatherUnits: WeatherUnits = .celsius
     var weatherCity: String = ""
     var preferWeatherKit: Bool = true
-    var lockEnabled: Bool = true
-    var autoLock: AutoLockChoice = .fiveMinutes
+    /// Master switch for the in-app lock screen. Off until the user enables it after setting a password.
+    var lockScreenEnabled: Bool = false
+    var autoLock: AutoLockChoice = .never
+    var faceUnlockEnabled: Bool = false
     var lockWidgets: Bool = true
     var cardPosition: CardPosition = .bottom
     var clockStyle: ClockStyle = .auto
     var depthEffect: Bool = true
     var motionArt: Bool = true
     var motionFolder: String = ""
-    var wallpaperSource: WallpaperSource = .desktop
-    var showAirPods: Bool = true
+    var wallpaperSource: WallpaperSource = .abstract
+    var showAirPods: Bool = false
     var listeningMode: String = "Off"
     var updateURL: String = ""
     var setupComplete: Bool = false
     var demoMode: Bool = false
     var passwordIsSet: Bool = false
+    /// User opted into notification prompts (battery alerts, etc.). Never requested at launch.
+    var notificationsEnabled: Bool = false
 
     init() {}
 
@@ -119,8 +123,15 @@ struct SettingsData: Codable, Equatable {
         weatherUnits = try c.decodeIfPresent(WeatherUnits.self, forKey: .weatherUnits) ?? d.weatherUnits
         weatherCity = try c.decodeIfPresent(String.self, forKey: .weatherCity) ?? d.weatherCity
         preferWeatherKit = try c.decodeIfPresent(Bool.self, forKey: .preferWeatherKit) ?? d.preferWeatherKit
-        lockEnabled = try c.decodeIfPresent(Bool.self, forKey: .lockEnabled) ?? d.lockEnabled
+        if let modern = try c.decodeIfPresent(Bool.self, forKey: .lockScreenEnabled) {
+            lockScreenEnabled = modern
+        } else {
+            enum LegacyLockKey: String, CodingKey { case lockEnabled }
+            let legacy = try decoder.container(keyedBy: LegacyLockKey.self)
+            lockScreenEnabled = try legacy.decodeIfPresent(Bool.self, forKey: .lockEnabled) ?? d.lockScreenEnabled
+        }
         autoLock = try c.decodeIfPresent(AutoLockChoice.self, forKey: .autoLock) ?? d.autoLock
+        faceUnlockEnabled = try c.decodeIfPresent(Bool.self, forKey: .faceUnlockEnabled) ?? d.faceUnlockEnabled
         lockWidgets = try c.decodeIfPresent(Bool.self, forKey: .lockWidgets) ?? d.lockWidgets
         cardPosition = try c.decodeIfPresent(CardPosition.self, forKey: .cardPosition) ?? d.cardPosition
         clockStyle = try c.decodeIfPresent(ClockStyle.self, forKey: .clockStyle) ?? d.clockStyle
@@ -134,6 +145,7 @@ struct SettingsData: Codable, Equatable {
         setupComplete = try c.decodeIfPresent(Bool.self, forKey: .setupComplete) ?? d.setupComplete
         demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? d.demoMode
         passwordIsSet = try c.decodeIfPresent(Bool.self, forKey: .passwordIsSet) ?? d.passwordIsSet
+        notificationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? d.notificationsEnabled
     }
 
     func binding(for corner: ScreenCorner) -> CornerBinding {
@@ -177,6 +189,15 @@ final class SettingsStore: ObservableObject {
             fresh.pairSecret = Self.makeSecret()
             fresh.macName = Host.current().localizedName ?? "Mac"
             data = fresh
+        }
+        if PasswordVault.isSet {
+            data.passwordIsSet = true
+        } else if data.passwordIsSet && !PasswordVault.isSet {
+            // Stale flag without a Keychain password — never treat lock as ready.
+            data.passwordIsSet = false
+            data.lockScreenEnabled = false
+            data.faceUnlockEnabled = false
+            data.autoLock = .never
         }
         persist()
     }
