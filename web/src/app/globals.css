@@ -116,6 +116,128 @@ body {
 }
 
 /* ============================================
+   LUMINOUS NOTCH / PILL BORDER
+   GPU-friendly conic-gradient rim light.
+   Browsers without @property keep a static sheen.
+   ============================================ */
+@property --notch-light-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes notch-border-spin {
+  to {
+    --notch-light-angle: 360deg;
+  }
+}
+
+.notch-luminous-border {
+  position: relative;
+  /* Graceful static/fallback hairline rim */
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.14);
+}
+
+.notch-luminous-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(
+    from var(--notch-light-angle),
+    transparent 0deg,
+    transparent 300deg,
+    #38bdf8 328deg,
+    #6366f1 342deg,
+    #ffffff 352deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.32;
+  will-change: --notch-light-angle;
+}
+
+/* Floating pill — bright intro sweep (~1.6s), then refined resting sheen */
+.notch-luminous-border--pill {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.notch-luminous-border--pill::before {
+  opacity: 0.92;
+  animation: notch-border-spin 1.6s cubic-bezier(0.4, 0, 0.2, 1) 1 forwards;
+}
+
+.notch-luminous-border--pill.notch-luminous-border--rest::before {
+  opacity: 0.28;
+  animation: notch-border-spin 12s linear infinite;
+}
+
+/* Scrolled MacBook notch — light glides on left / bottom / right only */
+.notch-luminous-border--notch {
+  box-shadow:
+    0 12px 32px rgba(56, 189, 248, 0.14),
+    0 10px 30px rgba(0, 0, 0, 0.36);
+}
+
+.notch-luminous-border--notch::before {
+  opacity: 0.55;
+  /* Fade out the top ~2px so the notch stays flush with the viewport */
+  clip-path: inset(2px 0 0 0);
+  background: conic-gradient(
+    from var(--notch-light-angle),
+    transparent 0deg,
+    transparent 40deg,
+    #38bdf8 70deg,
+    #6366f1 95deg,
+    #ffffff 110deg,
+    transparent 140deg,
+    transparent 220deg,
+    #38bdf8 250deg,
+    #6366f1 280deg,
+    #ffffff 300deg,
+    transparent 330deg,
+    transparent 360deg
+  );
+  animation: notch-border-spin 4.5s linear infinite;
+}
+
+/* Brief intensity boost when morphing into the notch */
+.notch-luminous-border--boost::before {
+  opacity: 1;
+  animation-duration: 0.9s;
+  filter: saturate(1.25) brightness(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch-luminous-border::before {
+    animation: none !important;
+    filter: none !important;
+    opacity: 0.35;
+    /* Subtle static hairline rim — no spin */
+    background: linear-gradient(
+      135deg,
+      rgba(56, 189, 248, 0.45),
+      rgba(99, 102, 241, 0.35),
+      rgba(255, 255, 255, 0.2)
+    );
+  }
+
+  .notch-luminous-border--boost::before {
+    opacity: 0.45;
+  }
+}
+
+/* ============================================
    BUTTONS
    ============================================ */
 .btn-blue {

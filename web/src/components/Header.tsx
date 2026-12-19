@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useSyncExternalStore } from "react";
+import { useState, useCallback, useSyncExternalStore, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -74,7 +74,7 @@ function NotchEar({ side }: { side: "left" | "right" }) {
   const isLeft = side === "left";
   return (
     <motion.svg
-      className={`pointer-events-none absolute top-0 ${
+      className={`pointer-events-none absolute top-0 z-10 ${
         isLeft
           ? "-left-[15.5px] md:-left-[19.5px]"
           : "-right-[15.5px] md:-right-[19.5px]"
@@ -191,8 +191,30 @@ export default function Header() {
     initAudio();
     return isSoundEnabled();
   });
+  const [borderResting, setBorderResting] = useState(false);
+  const [borderBoost, setBorderBoost] = useState(false);
+  const wasScrolledRef = useRef(false);
   const pathname = usePathname();
   const { triggerDownload } = useDownloadModal();
+
+  // After the bright intro sweep, settle into a refined resting sheen
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBorderResting(true), 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // When morphing into the notch, briefly boost the border light (~0.9s)
+  useEffect(() => {
+    if (isScrolled && !wasScrolledRef.current) {
+      setBorderBoost(true);
+      const timer = window.setTimeout(() => setBorderBoost(false), 900);
+      wasScrolledRef.current = true;
+      return () => window.clearTimeout(timer);
+    }
+    if (!isScrolled) {
+      wasScrolledRef.current = false;
+    }
+  }, [isScrolled]);
 
   const handleSoundToggle = useCallback(() => {
     playClickPop();
@@ -211,8 +233,17 @@ export default function Header() {
     setIsMobileMenuOpen((open) => !open);
   }, []);
 
+  const luminousBorderClass = [
+    "notch-luminous-border",
+    isScrolled ? "notch-luminous-border--notch" : "notch-luminous-border--pill",
+    !isScrolled && borderResting ? "notch-luminous-border--rest" : "",
+    borderBoost ? "notch-luminous-border--boost" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex flex-col items-center justify-center">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex flex-col items-center justify-center overflow-x-clip">
       {/* Notch / pill — width uses % (never 100vw) so ears stay on-screen */}
       <motion.div
         layout
@@ -221,14 +252,17 @@ export default function Header() {
             ? "w-[min(calc(100%-3rem),320px)] md:w-fit"
             : "w-[min(100%-1.5rem,1100px)]"
         }`}
+        initial={{ opacity: 0, y: -22, scale: 0.95 }}
         animate={{
+          opacity: 1,
           y: isScrolled ? 0 : isMd ? 16 : 12,
+          scale: 1,
         }}
         transition={notchSpring}
       >
         <motion.div
           layout
-          className="relative overflow-visible"
+          className={`relative overflow-visible ${luminousBorderClass}`}
           animate={{
             backgroundColor: isScrolled
               ? "#000000"
@@ -237,13 +271,10 @@ export default function Header() {
             borderTopRightRadius: isScrolled ? 0 : 9999,
             borderBottomLeftRadius: isScrolled ? (isMd ? 24 : 20) : 9999,
             borderBottomRightRadius: isScrolled ? (isMd ? 24 : 20) : 9999,
-            borderWidth: isScrolled ? 0 : 1,
-            borderColor: isScrolled
-              ? "rgba(0, 0, 0, 0)"
-              : "rgba(0, 0, 0, 0.05)",
+            borderWidth: 0,
             boxShadow: isScrolled
-              ? "0 10px 30px rgba(0,0,0,0.28)"
-              : "0 8px 30px rgba(0,0,0,0.08)",
+              ? "0 12px 32px rgba(56, 189, 248, 0.14), 0 10px 30px rgba(0, 0, 0, 0.36)"
+              : "0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 30px rgba(0, 0, 0, 0.08)",
             backdropFilter: isScrolled
               ? "blur(0px)"
               : "blur(20px) saturate(150%)",
