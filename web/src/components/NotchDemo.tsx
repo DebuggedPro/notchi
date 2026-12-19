@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { triggerMascotEvent } from "@/lib/mascotContext";
+import { playNotchExpand, playNotchCollapse, playThemeSwitch, playClickPop } from "@/lib/sound";
 
 type Theme = "dark" | "liquid-glass" | "light";
 
@@ -33,6 +35,24 @@ export default function NotchDemo() {
 
   const style = themeStyles[theme];
 
+  const handleNotchClick = () => {
+    const nextExpanded = !isExpanded;
+    setIsExpanded(nextExpanded);
+    
+    if (nextExpanded) {
+      playNotchExpand();
+      triggerMascotEvent("wave");
+    } else {
+      playNotchCollapse();
+    }
+  };
+
+  const handleThemeChange = (newTheme: Theme) => {
+    setTheme(newTheme);
+    playThemeSwitch();
+    triggerMascotEvent("nod");
+  };
+
   return (
     <div className="relative">
       {/* MacBook frame */}
@@ -55,7 +75,7 @@ export default function NotchDemo() {
                 height: isExpanded ? 180 : 32,
               }}
               transition={{ type: "spring", stiffness: 400, damping: 35 }}
-              onClick={() => setIsExpanded(!isExpanded)}
+              onClick={handleNotchClick}
               whileHover={{ scale: isExpanded ? 1 : 1.02 }}
             >
               <AnimatePresence mode="wait">
@@ -120,17 +140,26 @@ export default function NotchDemo() {
 
                     {/* Controls */}
                     <div className="flex items-center justify-center gap-6 mt-3">
-                      <button className={`${style.secondaryText} hover:${style.text} transition-colors`}>
+                      <button 
+                        className={`${style.secondaryText} hover:${style.text} transition-colors`}
+                        onClick={(e) => { e.stopPropagation(); playClickPop(); }}
+                      >
                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
                         </svg>
                       </button>
-                      <button className={`w-10 h-10 rounded-full ${theme === 'light' ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'} flex items-center justify-center`}>
+                      <button 
+                        className={`w-10 h-10 rounded-full ${theme === 'light' ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'} flex items-center justify-center`}
+                        onClick={(e) => { e.stopPropagation(); playClickPop(); }}
+                      >
                         <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M8 5v14l11-7z" />
                         </svg>
                       </button>
-                      <button className={`${style.secondaryText} hover:${style.text} transition-colors`}>
+                      <button 
+                        className={`${style.secondaryText} hover:${style.text} transition-colors`}
+                        onClick={(e) => { e.stopPropagation(); playClickPop(); }}
+                      >
                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
                         </svg>
@@ -178,7 +207,7 @@ export default function NotchDemo() {
         {(["dark", "liquid-glass", "light"] as Theme[]).map((t) => (
           <button
             key={t}
-            onClick={() => setTheme(t)}
+            onClick={() => handleThemeChange(t)}
             className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
               theme === t
                 ? "bg-[#1D1D1F] text-white"

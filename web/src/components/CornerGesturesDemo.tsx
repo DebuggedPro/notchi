@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { triggerMascotEvent } from "@/lib/mascotContext";
+import { playClickPop, playHoverTick } from "@/lib/sound";
 
 const corners = [
   { id: "tl", label: "Close Tab", shortcut: "⌘W", position: "top-0 left-0", hoverPosition: "top-2 left-2" },
@@ -15,8 +17,17 @@ export default function CornerGesturesDemo() {
   const [triggered, setTriggered] = useState<string | null>(null);
 
   const handleTrigger = (cornerId: string) => {
+    playClickPop();
     setTriggered(cornerId);
+    triggerMascotEvent("spin");
     setTimeout(() => setTriggered(null), 1000);
+  };
+
+  const handleCornerHover = (cornerId: string | null) => {
+    if (cornerId && !activeCorner) {
+      playHoverTick();
+    }
+    setActiveCorner(cornerId);
   };
 
   return (
@@ -45,8 +56,8 @@ export default function CornerGesturesDemo() {
           <div
             key={corner.id}
             className={`absolute ${corner.position} w-20 h-20 cursor-pointer`}
-            onMouseEnter={() => setActiveCorner(corner.id)}
-            onMouseLeave={() => setActiveCorner(null)}
+            onMouseEnter={() => handleCornerHover(corner.id)}
+            onMouseLeave={() => handleCornerHover(null)}
             onClick={() => handleTrigger(corner.id)}
           >
             <motion.div
