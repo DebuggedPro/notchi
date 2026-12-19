@@ -6,11 +6,14 @@ Built with SwiftUI, AppKit, and Network.framework. The Mac app's bundle identifi
 
 ## Download
 
-**[⬇ Download Notchi for macOS (Notchi-macOS.zip, v0.1.0)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.0/Notchi-macOS.zip)**
+| App | Download |
+| --- | --- |
+| **Notchi for macOS** | [⬇ Notchi-macOS.zip (v0.1.1, 2.2 MB)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip) |
+| **Notchi Portal for iPhone** | [⬇ Notchi-Portal-iOS.ipa (v0.1.1, 535 KB)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa) |
 
 All releases: [github.com/DebuggedPro/notchi/releases/latest](https://github.com/DebuggedPro/notchi/releases/latest)
 
-### Install
+### Install Notchi on the Mac
 
 1. Download `Notchi-macOS.zip` and double-click it to unzip `Notchi.app`.
 2. Move `Notchi.app` into `/Applications` and open it.
@@ -19,6 +22,18 @@ All releases: [github.com/DebuggedPro/notchi/releases/latest](https://github.com
 5. On first launch, a short **Welcome to Notchi** setup appears.
 
 Requires a Mac running macOS 14 or later. The notch layout is designed for MacBooks with a hardware notch; on other displays the bar sits at the top center of the screen.
+
+### Install Notchi Portal on the iPhone
+
+1. Download `Notchi-Portal-iOS.ipa` on the Mac.
+2. Install it on a connected iPhone with one of these:
+   - **Xcode**: open **Window → Devices and Simulators**, select the iPhone, and drag `Notchi-Portal-iOS.ipa` onto the **Installed Apps** list.
+   - **Apple Configurator**: connect the iPhone and drag `Notchi-Portal-iOS.ipa` onto it.
+   - **Terminal**: `xcrun devicectl device install app --device <UDID> Notchi-Portal-iOS.ipa`
+3. If iOS asks you to trust the developer, open **Settings → General → VPN & Device Management** on the iPhone and trust the developer.
+4. Open **Notchi Portal** on the iPhone and scan the pairing QR code shown in **Notchi → Settings → Portal** on the Mac. Both devices should be on the same Wi-Fi network.
+
+The `.ipa` is development-signed with the Debugged Pro team (`YLKU69SJ9T`) and only installs on the iPhones registered in that team's provisioning profile, which expires on 22 September 2027. It requires iOS 26 or later. For any other iPhone, open `Notchi.xcworkspace` in Xcode, select your own Apple ID or team for the `Portal` target, and run it on the device.
 
 ## Screenshots
 
