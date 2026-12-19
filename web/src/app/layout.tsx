@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,12 +17,15 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0a0a0a",
+  themeColor: "#fdfcfa",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://github.com/DebuggedPro/notchi"),
-  title: "Notchi — Live Dashboard in Your MacBook Notch",
+  title: {
+    default: "Notchi — Live Dashboard in Your MacBook Notch",
+    template: "%s · Notchi",
+  },
   description:
     "Notchi transforms the MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures. Includes Notchi Portal for iPhone-to-Mac file transfer.",
   keywords: [
@@ -79,8 +84,10 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="min-h-screen bg-background text-foreground">
-        {children}
+      <body className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 pt-16">{children}</main>
+        <Footer />
       </body>
     </html>
   );

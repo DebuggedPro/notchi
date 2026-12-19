@@ -12,7 +12,7 @@ export default function PortalDemo() {
     if (isTransferring && progress < 100) {
       const timer = setTimeout(() => {
         setProgress((prev) => Math.min(100, prev + 5));
-      }, 100);
+      }, 80);
       return () => clearTimeout(timer);
     } else if (progress >= 100) {
       setTimeout(() => {
@@ -32,45 +32,35 @@ export default function PortalDemo() {
   };
 
   return (
-    <div className="relative p-8 rounded-3xl bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-pink-500/10 border border-white/10 backdrop-blur-sm overflow-hidden">
-      {/* Background effects */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-1/4 left-1/4 w-32 h-32 bg-indigo-500 rounded-full blur-[60px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-32 h-32 bg-purple-500 rounded-full blur-[60px]" />
-      </div>
-
-      <div className="relative flex items-center justify-center gap-8 md:gap-16">
+    <div className="card-elevated p-8 max-w-xl mx-auto">
+      <div className="flex items-center justify-center gap-6 md:gap-10">
         {/* iPhone */}
         <motion.div
           className="relative"
-          animate={{ x: isPaired ? 0 : -20 }}
+          animate={{ x: isPaired ? 0 : -10 }}
           transition={{ type: "spring", stiffness: 300, damping: 25 }}
         >
-          <div className="relative w-24 md:w-32 h-48 md:h-64 bg-gradient-to-b from-gray-800 to-gray-900 rounded-[24px] p-1 shadow-2xl">
-            <div className="absolute top-2 left-1/2 -translate-x-1/2 w-16 h-5 bg-black rounded-full z-10" />
-            <div className="relative w-full h-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-[20px] overflow-hidden">
-              {/* iPhone content */}
-              <div className="p-3 pt-8">
+          <div className="relative w-20 md:w-24 h-40 md:h-48 bg-gradient-to-b from-gray-800 to-gray-900 rounded-[20px] p-1 shadow-xl">
+            <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-12 h-4 bg-black rounded-full z-10" />
+            <div className="relative w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 rounded-[16px] overflow-hidden">
+              <div className="p-2 pt-6">
                 <div className="text-center">
-                  <span className="text-3xl md:text-4xl">📱</span>
-                  <p className="text-white/80 text-xs mt-2 font-medium">Notchi Portal</p>
-                  <p className="text-white/40 text-[10px]">iPhone</p>
+                  <span className="text-2xl">📱</span>
+                  <p className="text-white/80 text-[10px] mt-1 font-medium">Notchi Portal</p>
                 </div>
-
-                {/* Files to send */}
-                <div className="mt-4 space-y-1.5">
-                  {["photo.jpg", "video.mp4", "doc.pdf"].map((file, i) => (
+                <div className="mt-3 space-y-1">
+                  {["photo.jpg", "video.mp4"].map((file, i) => (
                     <motion.div
                       key={file}
-                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/10"
-                      initial={{ opacity: 0, x: -10 }}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10"
+                      initial={{ opacity: 0, x: -5 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.2 + i * 0.1 }}
                     >
-                      <span className="text-[10px]">
-                        {file.endsWith(".jpg") ? "📷" : file.endsWith(".mp4") ? "🎬" : "📄"}
+                      <span className="text-[8px]">
+                        {file.endsWith(".jpg") ? "📷" : "🎬"}
                       </span>
-                      <span className="text-white/60 text-[10px] truncate">{file}</span>
+                      <span className="text-white/60 text-[8px] truncate">{file}</span>
                     </motion.div>
                   ))}
                 </div>
@@ -80,29 +70,26 @@ export default function PortalDemo() {
         </motion.div>
 
         {/* Transfer indicator */}
-        <div className="flex flex-col items-center gap-4">
-          {/* Connection line */}
-          <div className="relative h-20 flex items-center">
-            <div className="absolute w-24 md:w-32 h-0.5 bg-gradient-to-r from-indigo-500/50 via-purple-500/50 to-pink-500/50" />
+        <div className="flex flex-col items-center gap-3">
+          <div className="relative h-12 flex items-center">
+            <div className="w-16 md:w-20 h-0.5 bg-gradient-to-r from-blue-500/30 via-indigo-500/50 to-blue-500/30 rounded" />
             
-            {/* Animated dots */}
             <AnimatePresence>
               {isPaired && (
                 <>
                   {[0, 1, 2].map((i) => (
                     <motion.div
                       key={i}
-                      className="absolute w-2 h-2 rounded-full bg-white"
+                      className="absolute w-1.5 h-1.5 rounded-full bg-blue-400"
                       initial={{ left: 0, opacity: 0 }}
                       animate={{
                         left: isTransferring ? ["0%", "100%"] : "50%",
-                        opacity: isTransferring ? [0, 1, 1, 0] : 0.5,
-                        scale: isTransferring ? [0.5, 1, 1, 0.5] : 1,
+                        opacity: isTransferring ? [0, 1, 1, 0] : 0.6,
                       }}
                       transition={{
-                        duration: 1.5,
+                        duration: 1.2,
                         repeat: isTransferring ? Infinity : 0,
-                        delay: i * 0.3,
+                        delay: i * 0.25,
                         ease: "easeInOut",
                       }}
                     />
@@ -112,123 +99,110 @@ export default function PortalDemo() {
             </AnimatePresence>
           </div>
 
-          {/* Status */}
-          <div className="text-center">
-            <AnimatePresence mode="wait">
-              {!isPaired ? (
-                <motion.div
-                  key="unpaired"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                >
-                  <span className="text-2xl">🔗</span>
-                  <p className="text-white/60 text-xs mt-1">Tap to pair</p>
-                </motion.div>
-              ) : isTransferring ? (
-                <motion.div
-                  key="transferring"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                >
-                  <span className="text-2xl">📤</span>
-                  <p className="text-white text-xs mt-1 font-medium">{progress}%</p>
-                  <p className="text-white/40 text-[10px]">Sending...</p>
-                </motion.div>
-              ) : progress >= 100 ? (
-                <motion.div
-                  key="done"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                >
-                  <span className="text-2xl">✅</span>
-                  <p className="text-green-400 text-xs mt-1">Complete!</p>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="paired"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                >
-                  <span className="text-2xl">✨</span>
-                  <p className="text-green-400/80 text-xs mt-1">Paired</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <AnimatePresence mode="wait">
+            {!isPaired ? (
+              <motion.div
+                key="unpaired"
+                className="text-center"
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+              >
+                <span className="text-xl">🔗</span>
+                <p className="text-[var(--color-text-tertiary)] text-xs mt-1">Tap to pair</p>
+              </motion.div>
+            ) : isTransferring ? (
+              <motion.div
+                key="transferring"
+                className="text-center"
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+              >
+                <p className="text-[var(--color-accent)] text-sm font-medium">{progress}%</p>
+              </motion.div>
+            ) : progress >= 100 ? (
+              <motion.div
+                key="done"
+                className="text-center"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+              >
+                <span className="text-xl">✅</span>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="paired"
+                className="text-center"
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+              >
+                <span className="text-xl">✨</span>
+                <p className="text-green-500 text-xs mt-1">Paired</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Mac */}
         <motion.div
           className="relative"
-          animate={{ x: isPaired ? 0 : 20 }}
+          animate={{ x: isPaired ? 0 : 10 }}
           transition={{ type: "spring", stiffness: 300, damping: 25 }}
         >
-          <div className="relative w-32 md:w-44 h-24 md:h-28 bg-gradient-to-b from-gray-800 to-gray-900 rounded-t-lg p-0.5 shadow-2xl">
-            <div className="relative w-full h-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-t-md overflow-hidden">
-              {/* Screen notch */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-2 bg-black rounded-b-lg" />
-              
-              {/* Mac content */}
+          <div className="relative w-28 md:w-36 h-20 md:h-24 bg-gradient-to-b from-gray-800 to-gray-900 rounded-t-lg p-0.5 shadow-xl">
+            <div className="relative w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 rounded-t overflow-hidden">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1.5 bg-black rounded-b" />
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">
-                  <span className="text-2xl md:text-3xl">💻</span>
-                  <p className="text-white/80 text-[10px] mt-1 font-medium">Notchi</p>
-                  <p className="text-white/40 text-[8px]">Mac</p>
+                  <span className="text-xl md:text-2xl">💻</span>
+                  <p className="text-white/80 text-[8px] mt-0.5 font-medium">Notchi</p>
                 </div>
               </div>
-
-              {/* Received files indicator */}
               <AnimatePresence>
                 {progress >= 100 && (
                   <motion.div
-                    className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-green-500 flex items-center justify-center"
+                    className="absolute bottom-1 right-1 w-3 h-3 rounded-full bg-green-500 flex items-center justify-center"
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 500, damping: 25 }}
                   >
-                    <span className="text-[8px]">✓</span>
+                    <span className="text-[6px] text-white">✓</span>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
           </div>
-          {/* Mac stand */}
-          <div className="w-full h-2 bg-gradient-to-b from-gray-700 to-gray-800 rounded-b" />
-          <div className="w-16 md:w-20 h-1 mx-auto bg-gradient-to-b from-gray-800 to-gray-900 rounded-b" />
+          <div className="w-full h-1.5 bg-gradient-to-b from-gray-700 to-gray-800 rounded-b" />
+          <div className="w-14 h-0.5 mx-auto bg-gradient-to-b from-gray-800 to-gray-900 rounded-b" />
         </motion.div>
       </div>
 
       {/* Action button */}
-      <div className="relative text-center mt-6">
+      <div className="text-center mt-6">
         <motion.button
-          className="px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium text-sm hover:from-indigo-600 hover:to-purple-600 transition-all shadow-lg shadow-indigo-500/25"
+          className="btn-primary"
           onClick={handleTransfer}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
           disabled={isTransferring}
         >
           {!isPaired ? "Pair Devices" : isTransferring ? "Transferring..." : "Send Files"}
         </motion.button>
-
-        <p className="text-white/40 text-xs mt-3">
-          Direct Wi-Fi transfer via Bonjour • No cloud upload
-        </p>
       </div>
 
       {/* Features */}
-      <div className="relative grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10">
+      <div className="grid grid-cols-4 gap-2 mt-6 pt-6 border-t border-[var(--color-border)]">
         {[
-          { icon: "📡", text: "Local Network" },
+          { icon: "📡", text: "Local Wi-Fi" },
           { icon: "🔐", text: "QR Pairing" },
-          { icon: "🔄", text: "SHA-256 Dedup" },
-          { icon: "📋", text: "Clipboard Sync" },
+          { icon: "🔄", text: "Dedup" },
+          { icon: "📋", text: "Clipboard" },
         ].map(({ icon, text }) => (
           <div key={text} className="text-center">
             <span className="text-lg">{icon}</span>
-            <p className="text-white/60 text-[10px] mt-1">{text}</p>
+            <p className="text-[var(--color-text-tertiary)] text-[10px] mt-0.5">{text}</p>
           </div>
         ))}
       </div>
