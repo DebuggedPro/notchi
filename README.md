@@ -2,13 +2,15 @@
 
 **Notchi** is a macOS app that turns the MacBook notch into a live dashboard, adds trackpad and mouse **corner gestures** for closing tabs, windows, and apps, and pairs with the **Notchi Portal** iPhone app for direct local file transfer.
 
+Website: [notchi-lovat.vercel.app](https://notchi-lovat.vercel.app) · Direct download: [Notchi.dmg](https://notchi-lovat.vercel.app/downloads/Notchi.dmg)
+
 Built with SwiftUI, AppKit, and Network.framework. The Mac app's bundle identifier is `com.debuggedpro.notchi`, and the iPhone companion's is `com.debuggedpro.notchi.portal`.
 
 ## Download
 
 | App | Download |
 | --- | --- |
-| **Notchi for macOS** | [⬇ Notchi.dmg (v0.1.2, 2.7 MB)](https://notchi-lovat.vercel.app/downloads/Notchi.dmg) |
+| **Notchi for macOS** | [⬇ Notchi.dmg (v0.1.14, 4.0 MB)](https://notchi-lovat.vercel.app/downloads/Notchi.dmg) |
 | **Notchi Portal for iPhone** | [⬇ Notchi-Portal-iOS.ipa (v0.1.1, 535 KB)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa) |
 
 All releases: [github.com/DebuggedPro/notchi/releases/latest](https://github.com/DebuggedPro/notchi/releases/latest)
@@ -47,6 +49,33 @@ Requires a Mac running macOS 14 or later. The notch layout is designed for MacBo
 4. Open **Notchi Portal** on the iPhone and scan the pairing QR code shown in **Notchi → Settings → Portal** on the Mac. Both devices should be on the same Wi-Fi network.
 
 The `.ipa` is development-signed with the Debugged Pro team (`YLKU69SJ9T`) and only installs on the iPhones registered in that team's provisioning profile, which expires on 22 September 2027. It requires iOS 26 or later. For any other iPhone, open `Notchi.xcworkspace` in Xcode, select your own Apple ID or team for the `Portal` target, and run it on the device.
+
+## What's New in v0.1.14
+
+- **Clear iOS Liquid Glass** is the default finish: crystal-clear translucent glass with specular rim highlights and a top-notch silhouette. **Obsidian** mode is available in Settings.
+- **20-app circular icon-ring grid** in **CPU → Live**: up to 20 running apps in a compact 5-column grid, each app logo inside a category-colored consumption ring (AI, Dev, Web, Media, Other) with RAM and uptime underneath.
+- **Click-to-expand Clear Glass inspector**: click any app icon for **Switch** and **Quit App**, plus **Focus** and **Close** for each Chrome profile or app window, so you can close one Chrome profile without quitting Chrome.
+- **Active AI Conversations** in the **AI** tab: current threads in Claude Code, Codex, Cursor, Ollama, ChatGPT, and Grok, with **Open ↗** jumping straight to that conversation, window, or browser tab.
+- **Live · 24h · 7d runtime tracker**: icon-first app runtime with hourly and stacked category charts.
+- **Luminous Switch / Quit** buttons with a pointing-hand cursor, hover glow, and per-app closing progress.
+- **Zero unsolicited OS permission popups**; weather comes from Open-Meteo.
+
+<p align="center">
+  <img src="docs/images/website-hero.png" alt="Notchi website hero with the Clear iOS Liquid Glass showcase" width="900"><br>
+  <em>The Notchi website hero with the Clear iOS Liquid Glass showcase.</em>
+</p>
+
+| 20-app circular icon-ring grid (CPU → Live) | Chrome profiles: Focus & Close |
+| --- | --- |
+| ![Notchi 20-app circular icon-ring grid](docs/images/cpu-icon-ring-grid.png) | ![Notchi Chrome profile inspector with Focus and Close](docs/images/chrome-profile-close.png) |
+| Up to 20 running apps, each logo inside its live consumption ring, with grouped consumption totals. | Click Google Chrome to see each profile with its tab count and close just that profile. |
+
+| Active AI Conversations (AI tab) | 24h runtime tracker (CPU → 24h) |
+| --- | --- |
+| ![Notchi Active AI Conversations](docs/images/ai-conversations.png) | ![Notchi 24h app runtime tracker](docs/images/cpu-runtime-24h.png) |
+| Current conversations across local AI tools and browser AI tabs, each with **Open ↗**. | Hourly activity chart plus per-app runtime; switch to 7d for the weekly view. |
+
+Try the interactive showcase at [notchi-lovat.vercel.app](https://notchi-lovat.vercel.app).
 
 ## Screenshots
 
@@ -142,13 +171,14 @@ The `.ipa` is development-signed with the Debugged Pro team (`YLKU69SJ9T`) and o
 | `Shared/` | `NotchiShared` Swift package (`NotchCore` and `PortalLink`) and unit tests |
 | `web/` | Next.js showcase website with interactive demos |
 | `docs/screenshots/` | Screenshots used in this README |
+| `docs/images/` | v0.1.14 feature visuals used in this README |
 | `scripts/` | Utility scripts such as icon generation (`scripts/make-icons.py`) |
 
 ## Showcase Website
 
 The `web/` directory contains an interactive showcase website built with Next.js (App Router), TypeScript, Tailwind CSS, and Framer Motion. It features:
 
-- Interactive live notch demo with theme switcher (Liquid Glass, Dark, Light)
+- Interactive live notch demo with theme switcher (Clear iOS Glass, Dark, Light), the 20-app icon-ring CPU grid with Chrome profile closing, Active AI Conversations, and the Live · 24h · 7d runtime tracker
 - Corner gestures visualization
 - Notchi Portal file transfer demo
 - Screenshot gallery

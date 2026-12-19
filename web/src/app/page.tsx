@@ -179,7 +179,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              Obsidian Liquid Glass OS Pulse — compact grouped energy, icon-first 24h &amp; 7d runtime, a 6-app live AI monitor, and luminous Switch/Quit with per-row closing progress. Plus media, Portal, and corner gestures.
+              Clear iOS Liquid Glass, a 20-app circular icon-ring CPU monitor, per-profile Chrome closing, active AI conversations with one-click thread jump, and Live · 24h · 7d runtime tracking. Plus media, Portal, and corner gestures.
             </motion.p>
 
             {/* 0.72s — CTAs + macOS note */}
@@ -221,7 +221,7 @@ export default function Home() {
             </motion.div>
             
             {/* Floating Mascot beside the demo */}
-            <FloatingMascot className="right-0 md:-right-16 lg:-right-24 top-1/4" />
+            <FloatingMascot className="hidden md:block right-0 md:-right-16 lg:-right-24 top-1/4" />
           </div>
 
           {/* Floating Dock Pill with Mascot */}
@@ -300,7 +300,7 @@ export default function Home() {
               The real Notchi
             </h2>
             <p className="text-white/80 text-lg max-w-xl mx-auto">
-              Try the interactive v0.1.14 Clear iOS Liquid Glass menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
+              Try the interactive v0.1.14 Clear iOS Liquid Glass menu — open CPU → Live to see the 20-app icon-ring grid, click Google Chrome to close a single profile, and jump into an active AI conversation from the AI tab.
             </p>
           </motion.div>
 
@@ -346,9 +346,9 @@ export default function Home() {
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-16 max-w-4xl mx-auto">
             {[
-              { value: "6", label: "live AI apps monitored" },
-              { value: "24h", label: "icon-first runtime tracking" },
-              { value: "7d", label: "weekly app leaderboard" },
+              { value: "20", label: "apps in the icon-ring grid" },
+              { value: "24h", label: "& 7d app runtime tracking" },
+              { value: "6", label: "active AI conversations" },
               { value: "0", label: "cloud uploads" },
             ].map((stat, i) => (
               <motion.div
@@ -362,6 +362,60 @@ export default function Home() {
                 <div className="text-4xl font-bold text-white mb-2">{stat.value}</div>
                 <div className="text-white/70 text-sm">{stat.label}</div>
               </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          v0.1.14 FEATURE GALLERY
+          ============================================ */}
+      <section className="py-24 bg-white">
+        <div className="section-container">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-14"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">v0.1.14 in pictures</p>
+            <h2 className="text-section-title mb-4">Every app, at a glance.</h2>
+            <p className="text-body">
+              The 20-app icon-ring grid, per-profile Chrome closing, active AI conversations, and the 24h runtime tracker.
+            </p>
+          </motion.div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            {[
+              { src: "/images/cpu-icon-ring-grid.png", title: "20-app circular icon-ring grid", desc: "CPU → Live: each running app logo sits inside its category-colored consumption ring with RAM and uptime." },
+              { src: "/images/chrome-profile-close.png", title: "Close one Chrome profile", desc: "Click an app to open the Clear Glass inspector with Switch, Quit App, and Focus / Close for each profile or window." },
+              { src: "/images/ai-conversations.png", title: "Active AI conversations", desc: "Live threads across Claude Code, Codex, Cursor, Ollama, ChatGPT, and Grok with one-click Open ↗." },
+              { src: "/images/cpu-runtime-24h.png", title: "Live · 24h · 7d runtime", desc: "Hourly activity chart and per-app runtime for the last 24 hours and 7 days." },
+            ].map((item, i) => (
+              <motion.figure
+                key={item.src}
+                className="rounded-3xl bg-[#F8F8FA] p-5 sm:p-6"
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.05 }}
+              >
+                <div
+                  className="flex items-start justify-center overflow-hidden rounded-2xl px-4 pt-6"
+                  style={{ background: "linear-gradient(150deg, #5AB8D8 0%, #9B90E0 50%, #E8C8D8 100%)" }}
+                >
+                  <Image
+                    src={item.src}
+                    alt={item.title}
+                    width={1072}
+                    height={1400}
+                    className="h-auto w-full max-w-[420px] rounded-t-[22px]"
+                  />
+                </div>
+                <figcaption className="mt-5">
+                  <h3 className="text-[#1D1D1F] font-semibold text-lg">{item.title}</h3>
+                  <p className="text-[#6E6E73] text-sm mt-1">{item.desc}</p>
+                </figcaption>
+              </motion.figure>
             ))}
           </div>
         </div>
@@ -383,7 +437,7 @@ export default function Home() {
               Control, monitor,<br />follow through.
             </h2>
             <p className="text-body">
-              Grouped OS Pulse, runtime charts, AI energy tiles, media, and Portal — all from the notch.
+              Icon-ring CPU monitor, per-window controls, AI conversations, runtime charts, media, and Portal — all from the notch.
             </p>
           </motion.div>
         </div>
@@ -469,21 +523,21 @@ export default function Home() {
               More than a notch.
             </h2>
             <p className="text-body">
-              Crystal-clear iOS Liquid Glass, top-notch silhouette polish, and a matching web showcase — with optional Obsidian tint.
+              Crystal-clear iOS Liquid Glass by default (Obsidian in Settings), a 20-app circular icon-ring monitor, and per-profile Chrome controls.
             </p>
           </motion.div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: "/icons/bolt.png", title: "Grouped OS Pulse", desc: "Energy tier, live CPU/RAM, top consumer, and category share pills in one compact Today view." },
-              { icon: "/icons/timer.png", title: "24h & 7d Runtime", desc: "Icon-first app runtime with stacked category charts for the last day and full week." },
-              { icon: "/icons/robot.png", title: "6-App AI Monitor", desc: "Grok, ChatGPT, Codex, Ollama, Cursor, and Claude — RAM, energy, and runtime at a glance." },
-              { icon: "/icons/close.png", title: "Luminous Switch / Quit", desc: "Cyan/indigo and crimson/amber hover rims with per-row quit progress you can demo in parallel." },
+              { icon: "/icons/bolt.png", title: "20-App Icon-Ring Grid", desc: "Up to 20 running apps, each logo inside a category-colored consumption ring with RAM and uptime." },
+              { icon: "/icons/timer.png", title: "Live · 24h · 7d Runtime", desc: "Icon-first app runtime with stacked category charts for the last day and full week." },
+              { icon: "/icons/robot.png", title: "Active AI Conversations", desc: "Current threads in Claude Code, Codex, Cursor, Ollama, ChatGPT, and Grok, with one-click Open ↗ to jump straight to that conversation." },
+              { icon: "/icons/close.png", title: "Chrome Profiles & Windows", desc: "Click any app for a Clear Glass inspector with Switch and Quit App, plus Focus and Close for each Chrome profile or app window." },
               { icon: "/icons/battery.png", title: "Battery Status", desc: "Live percentage, charging indicator, Low Power Mode." },
-              { icon: "/icons/weather.png", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
+              { icon: "/icons/weather.png", title: "Weather, No Popups", desc: "Open-Meteo weather with no API key, and zero unsolicited OS permission popups." },
               { icon: "/icons/equalizer.png", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
               { icon: "/icons/lock.png", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
-              { icon: "/icons/paint.png", title: "Appearances", desc: "Clear iOS Liquid Glass (default), optional Obsidian, and Matte Black." },
+              { icon: "/icons/paint.png", title: "Clear iOS Liquid Glass", desc: "Crystal-clear translucent glass by default, with Obsidian mode in Settings." },
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}

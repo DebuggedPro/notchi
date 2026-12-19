@@ -37,9 +37,10 @@ const EAR_PATH_RIGHT = "M20 0C8.954 0 0 8.954 0 20V0H20Z";
 
 const CAT = {
   ai: "#B88CFF",
-  dev: "#59EBF2",
-  browsers: "#59B8FF",
+  dev: "#51E08C",
+  browsers: "#59EBF2",
   media: "#FA6B9E",
+  other: "#C7B88C",
 } as const;
 
 const TRACKS = [
@@ -190,6 +191,84 @@ const HALO_APPS = [
     share: 0.22,
     cpu: 2,
   },
+];
+
+type GridCat = keyof typeof CAT;
+
+type GridApp = {
+  id: string;
+  name: string;
+  short: string;
+  glyph: string;
+  gradient: string;
+  category: GridCat;
+  mem: string;
+  memMB: number;
+  uptime: string;
+  energy: EnergyTier;
+  share: number;
+  multi?: "browser" | "windows";
+};
+
+const GRID_APPS: GridApp[] = [
+  { id: "chrome", name: "Google Chrome", short: "Chrome", glyph: "◉", gradient: "from-[#4285F4] via-[#34A853] to-[#FBBC05]", category: "browsers", mem: "1.2G", memMB: 1229, uptime: "3h 48m", energy: "Med", share: 1, multi: "browser" },
+  { id: "cursor", name: "Cursor", short: "Cursor", glyph: "▣", gradient: "from-[#1D1D1F] to-[#52525B]", category: "dev", mem: "620M", memMB: 620, uptime: "4h 12m", energy: "Low", share: 0.62, multi: "windows" },
+  { id: "chatgpt", name: "ChatGPT", short: "ChatGPT", glyph: "◎", gradient: "from-[#10A37F] to-[#0D8A6A]", category: "ai", mem: "412M", memMB: 412, uptime: "1h 42m", energy: "Low", share: 0.4 },
+  { id: "grok", name: "Grok", short: "Grok", glyph: "✦", gradient: "from-[#111111] to-[#333333]", category: "ai", mem: "337M", memMB: 337, uptime: "2h 15m", energy: "Low", share: 0.34 },
+  { id: "claude", name: "Claude", short: "Claude", glyph: "✶", gradient: "from-[#D97757] to-[#C45C3A]", category: "ai", mem: "288M", memMB: 288, uptime: "1h 08m", energy: "Low", share: 0.3 },
+  { id: "vscode", name: "Visual Studio Code", short: "VS Code", glyph: "❮❯", gradient: "from-[#2BA7E0] to-[#1B6FA8]", category: "dev", mem: "410M", memMB: 410, uptime: "2h 36m", energy: "Low", share: 0.38, multi: "windows" },
+  { id: "slack", name: "Slack", short: "Slack", glyph: "#", gradient: "from-[#611F69] to-[#36C5F0]", category: "media", mem: "248M", memMB: 248, uptime: "3h 10m", energy: "Low", share: 0.24 },
+  { id: "codex", name: "Codex", short: "Codex", glyph: "⌘", gradient: "from-[#1D1D1F] to-[#3F3F46]", category: "ai", mem: "210M", memMB: 210, uptime: "58m", energy: "Low", share: 0.22 },
+  { id: "safari", name: "Safari", short: "Safari", glyph: "🧭", gradient: "from-[#34C759] to-[#0A84FF]", category: "browsers", mem: "207M", memMB: 207, uptime: "1h 20m", energy: "Low", share: 0.2 },
+  { id: "ollama", name: "Ollama", short: "Ollama", glyph: "🦙", gradient: "from-[#1E293B] to-[#334155]", category: "ai", mem: "180M", memMB: 180, uptime: "52m", energy: "Low", share: 0.18 },
+  { id: "spotify", name: "Spotify", short: "Spotify", glyph: "♪", gradient: "from-[#1DB954] to-[#191414]", category: "media", mem: "176M", memMB: 176, uptime: "2h 04m", energy: "Low", share: 0.17 },
+  { id: "figma", name: "Figma", short: "Figma", glyph: "◆", gradient: "from-[#F24E1E] via-[#A259FF] to-[#0ACF83]", category: "other", mem: "164M", memMB: 164, uptime: "46m", energy: "Low", share: 0.16 },
+  { id: "notion", name: "Notion", short: "Notion", glyph: "N", gradient: "from-[#FFFFFF] to-[#D4D4D8]", category: "other", mem: "152M", memMB: 152, uptime: "38m", energy: "Low", share: 0.15 },
+  { id: "terminal", name: "Terminal", short: "Terminal", glyph: ">_", gradient: "from-[#2C2C2E] to-[#000000]", category: "dev", mem: "96M", memMB: 96, uptime: "4h 40m", energy: "Low", share: 0.12 },
+  { id: "discord", name: "Discord", short: "Discord", glyph: "🎮", gradient: "from-[#5865F2] to-[#404EED]", category: "media", mem: "142M", memMB: 142, uptime: "1h 12m", energy: "Low", share: 0.14 },
+  { id: "finder", name: "Finder", short: "Finder", glyph: "☺", gradient: "from-[#5AC8FA] to-[#007AFF]", category: "other", mem: "88M", memMB: 88, uptime: "5h 02m", energy: "Low", share: 0.1 },
+  { id: "mail", name: "Mail", short: "Mail", glyph: "✉", gradient: "from-[#5AC8FA] to-[#0A84FF]", category: "media", mem: "74M", memMB: 74, uptime: "1h 30m", energy: "Low", share: 0.09 },
+  { id: "notes", name: "Notes", short: "Notes", glyph: "▤", gradient: "from-[#FFD60A] to-[#FF9F0A]", category: "other", mem: "61M", memMB: 61, uptime: "22m", energy: "Low", share: 0.08 },
+  { id: "preview", name: "Preview", short: "Preview", glyph: "▣", gradient: "from-[#0A84FF] to-[#5E5CE6]", category: "other", mem: "54M", memMB: 54, uptime: "14m", energy: "Low", share: 0.07 },
+  { id: "xcode", name: "Xcode", short: "Xcode", glyph: "🔨", gradient: "from-[#1E9BF0] to-[#0B5FB0]", category: "dev", mem: "310M", memMB: 310, uptime: "1h 05m", energy: "Med", share: 0.28 },
+];
+
+const GRID_GROUPS: { id: GridCat; label: string }[] = [
+  { id: "ai", label: "AI" },
+  { id: "dev", label: "Dev" },
+  { id: "browsers", label: "Web" },
+  { id: "media", label: "Media" },
+  { id: "other", label: "Other" },
+];
+
+type WindowEntry = { id: string; title: string; tabs?: number; profile?: boolean };
+
+const APP_WINDOWS: Record<string, WindowEntry[]> = {
+  chrome: [
+    { id: "chrome-work", title: "Work", tabs: 14, profile: true },
+    { id: "chrome-personal", title: "Personal", tabs: 6, profile: true },
+    { id: "chrome-demo", title: "Client Demo", tabs: 4, profile: true },
+  ],
+  cursor: [
+    { id: "cursor-dash", title: "NotchDashboard.swift — notchi" },
+    { id: "cursor-web", title: "page.tsx — notchi/web" },
+  ],
+  vscode: [
+    { id: "vscode-api", title: "server.ts — api" },
+    { id: "vscode-readme", title: "README.md — docs" },
+  ],
+  safari: [
+    { id: "safari-main", title: "Safari — 9 tabs", tabs: 9 },
+  ],
+};
+
+const CONVERSATIONS = [
+  { id: "conv-claude", app: "Claude Code", glyph: "✶", gradient: "from-[#D97757] to-[#C45C3A]", title: "Refactor notch dashboard grid", summary: "Claude Code · Local session", state: "Working" },
+  { id: "conv-codex", app: "Codex", glyph: "⌘", gradient: "from-[#1D1D1F] to-[#3F3F46]", title: "Add Chrome profile close tests", summary: "Codex · Local session", state: "Thinking" },
+  { id: "conv-cursor", app: "Cursor", glyph: "▣", gradient: "from-[#1D1D1F] to-[#52525B]", title: "notchi — NotchDashboard.swift", summary: "Cursor · Workspace", state: "Active" },
+  { id: "conv-ollama", app: "Ollama", glyph: "🦙", gradient: "from-[#1E293B] to-[#334155]", title: "llama3.1:8b", summary: "Loaded in memory · 4.7 GB", state: "Loaded" },
+  { id: "conv-chatgpt", app: "ChatGPT", glyph: "◎", gradient: "from-[#10A37F] to-[#0D8A6A]", title: "Landing page copy ideas", summary: "Chrome · Active AI tab", state: "Active" },
+  { id: "conv-grok", app: "Grok", glyph: "✦", gradient: "from-[#111111] to-[#333333]", title: "Compact menu layout review", summary: "Chrome · grok.com", state: "Active" },
 ];
 
 const AI_APPS = [
@@ -487,6 +566,71 @@ function ShareBar({
   );
 }
 
+function ConsumptionRing({
+  app,
+  state,
+  selected,
+}: {
+  app: GridApp;
+  state: RowAction;
+  selected: boolean;
+}) {
+  const size = 46;
+  const stroke = 3.5;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const share = Math.max(0.1, Math.min(1, app.share));
+  const color = CAT[app.category];
+  const busy = state.kind === "closing" || state.kind === "requesting" || state.kind === "switching";
+  const busyColor = state.kind === "switching" ? "#59EBF2" : "#F2616B";
+  return (
+    <span className={`notch-ring-cell relative inline-flex h-[50px] w-[50px] items-center justify-center ${selected ? "is-selected" : ""}`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={stroke} />
+        {!busy && state.kind !== "closed" && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${share * c} ${c}`}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            style={{ filter: `drop-shadow(0 0 3px ${color}88)`, transition: "stroke-dasharray 0.4s ease" }}
+          />
+        )}
+        {state.kind === "closed" && (
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(81,224,140,0.9)" strokeWidth={2.4} />
+        )}
+      </svg>
+      {busy && (
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="absolute animate-spin"
+          style={{ animationDuration: "0.9s" }}
+          aria-hidden
+        >
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={busyColor}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeDasharray={`${0.72 * c} ${c}`}
+          />
+        </svg>
+      )}
+      <AppGlyph glyph={app.glyph} gradient={app.gradient} size={30} />
+    </span>
+  );
+}
+
 export default function NotchDemo() {
   const [isExpanded, setIsExpanded] = useState(true);
   const [theme, setTheme] = useState<Theme>("liquid-glass");
@@ -504,6 +648,10 @@ export default function NotchDemo() {
   const [cpuLive, setCpuLive] = useState(24);
   const [rowActions, setRowActions] = useState<Record<string, RowAction>>({});
   const [removedRows, setRemovedRows] = useState<Set<string>>(new Set());
+  const [selectedGrid, setSelectedGrid] = useState<string | null>(null);
+  const [closedWindows, setClosedWindows] = useState<Set<string>>(new Set());
+  const [windowActions, setWindowActions] = useState<Record<string, "focusing" | "focused" | "closing" | "closed">>({});
+  const [jumpState, setJumpState] = useState<Record<string, "opening" | "opened">>({});
   const scrubRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const actionTimers = useRef<Record<string, ReturnType<typeof setTimeout>[]>>({});
@@ -719,7 +867,7 @@ export default function NotchDemo() {
   const startSwitch = (id: string) => {
     clearRowTimers(id);
     setRowActions((prev) => ({ ...prev, [id]: { kind: "switching" } }));
-    const app = DEMO_APPS.find((a) => a.id === id) ?? HALO_APPS.find((a) => a.id === id);
+    const app = DEMO_APPS.find((a) => a.id === id) ?? HALO_APPS.find((a) => a.id === id) ?? GRID_APPS.find((a) => a.id === id);
     if (app) setActiveApp(app.short);
     schedule(id, () => {
       setRowActions((prev) => {
@@ -730,7 +878,62 @@ export default function NotchDemo() {
     }, 900);
   };
 
+  const windowTimers = useRef<Record<string, ReturnType<typeof setTimeout>[]>>({});
+
+  const closeWindowEntry = (id: string) => {
+    setWindowActions((prev) => ({ ...prev, [id]: "closing" }));
+    const t1 = setTimeout(() => setWindowActions((prev) => ({ ...prev, [id]: "closed" })), 900);
+    const t2 = setTimeout(() => {
+      setClosedWindows((prev) => new Set(prev).add(id));
+      setWindowActions((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, 1700);
+    windowTimers.current[id] = [t1, t2];
+  };
+
+  const focusWindowEntry = (id: string, appShort: string) => {
+    setWindowActions((prev) => ({ ...prev, [id]: "focusing" }));
+    const t1 = setTimeout(() => {
+      setWindowActions((prev) => ({ ...prev, [id]: "focused" }));
+      setActiveApp(appShort);
+    }, 700);
+    const t2 = setTimeout(
+      () =>
+        setWindowActions((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        }),
+      1900
+    );
+    windowTimers.current[id] = [t1, t2];
+  };
+
+  const jumpToConversation = (id: string, app: string) => {
+    playClickPop();
+    setJumpState((prev) => ({ ...prev, [id]: "opening" }));
+    setTimeout(() => {
+      setJumpState((prev) => ({ ...prev, [id]: "opened" }));
+      setActiveApp(app);
+    }, 650);
+    setTimeout(
+      () =>
+        setJumpState((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        }),
+      2600
+    );
+  };
+
   const restoreDemo = () => {
+    setSelectedGrid(null);
+    setClosedWindows(new Set());
+    setWindowActions({});
     playClickPop();
     Object.keys(actionTimers.current).forEach(clearRowTimers);
     setRemovedRows(new Set());
@@ -828,7 +1031,15 @@ export default function NotchDemo() {
       <div className="relative rounded-t-[16px] bg-gradient-to-b from-[#3A3A3C] via-[#2C2C2E] to-[#1C1C1E] p-2 shadow-2xl sm:rounded-t-[20px] sm:p-3">
         <div className="pointer-events-none absolute left-1/2 top-1 z-30 h-1 w-10 -translate-x-1/2 rounded-full bg-black/40 sm:top-1.5" />
 
-        <div className="relative aspect-[16/10] overflow-hidden rounded-t-[10px] sm:rounded-t-[12px]">
+        <div
+          className={`relative overflow-hidden rounded-t-[10px] transition-[min-height] duration-300 sm:rounded-t-[12px] ${
+            isExpanded && activeTab === "cpu" && cpuScope === "live" && selectedGrid
+              ? "w-full min-h-[900px] sm:min-h-[880px]"
+              : isExpanded && (activeTab === "cpu" || activeTab === "ai")
+              ? "w-full min-h-[800px] sm:min-h-[780px]"
+              : "aspect-[16/10]"
+          }`}
+        >
           <div
             className="absolute inset-0"
             style={{ background: wallpaper.base }}
@@ -892,7 +1103,7 @@ export default function NotchDemo() {
           </div>
 
           <div
-            className={`absolute bottom-2 left-1/2 z-[5] flex -translate-x-1/2 items-end gap-1 rounded-2xl border px-2 py-1.5 shadow-lg backdrop-blur-2xl transition-all duration-500 sm:bottom-3 sm:gap-1.5 sm:px-2.5 sm:py-2 ${wallpaper.dock} ${desktopDim}`}
+            className={`absolute bottom-2 left-1/2 z-[5] flex -translate-x-1/2 items-end gap-1 rounded-2xl border px-2 py-1.5 shadow-lg backdrop-blur-2xl transition-all duration-500 sm:bottom-3 sm:gap-1.5 sm:px-2.5 sm:py-2 ${wallpaper.dock} ${desktopDim} ${isExpanded ? "pointer-events-none !opacity-0" : ""}`}
             onClick={(e) => e.stopPropagation()}
           >
             {DOCK_APPS.map((app) => (
@@ -1280,87 +1491,200 @@ export default function NotchDemo() {
                             </div>
                           </div>
 
-                          {cpuScope === "live" && (
+                          {cpuScope === "live" && (() => {
+                            const gridApps = GRID_APPS.filter((a) => !removedRows.has(a.id));
+                            const groups = GRID_GROUPS.map((g) => ({
+                              ...g,
+                              color: CAT[g.id],
+                              memMB: gridApps.filter((a) => a.category === g.id).reduce((sum, a) => sum + a.memMB, 0),
+                            })).filter((g) => g.memMB > 0);
+                            const fmt = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)}G` : `${Math.round(mb)}M`);
+                            const selectedApp = gridApps.find((a) => a.id === selectedGrid) ?? null;
+                            return (
                             <>
                               <FrostCard className="space-y-2 p-2.5">
-                                <SectionLabel text="Grouped consumption" />
+                                <div className="flex items-center justify-between">
+                                  <SectionLabel text="Grouped consumption" />
+                                  <span className="text-[9.5px] font-semibold tabular-nums text-white/50">
+                                    {gridApps.length} apps running
+                                  </span>
+                                </div>
                                 <ShareBar
-                                  segments={GROUPS.map((g) => ({
+                                  segments={groups.map((g) => ({
                                     id: g.id,
                                     color: g.color,
-                                    share: g.share,
+                                    share: g.memMB,
                                     label: g.label,
                                   }))}
                                 />
-                                <div className="flex flex-wrap gap-2">
-                                  {GROUPS.map((g) => (
+                                <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                                  {groups.map((g) => (
                                     <span
                                       key={g.id}
-                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/82"
+                                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-white/85"
                                     >
                                       <span
                                         className="h-1.5 w-1.5 rounded-full"
                                         style={{ background: g.color }}
                                       />
-                                      {g.label} {g.mem}
+                                      {g.label} {fmt(g.memMB)}
                                     </span>
                                   ))}
                                 </div>
                               </FrostCard>
 
-                              <div className="space-y-1">
+                              <div className="grid grid-cols-5 gap-x-1 gap-y-1.5" data-testid="cpu-icon-ring-grid">
                                 <AnimatePresence initial={false}>
-                                  {liveApps.map((app) => {
+                                  {gridApps.map((app) => {
                                     const state = rowActions[app.id] ?? { kind: "idle" as const };
-                                    const progress =
-                                      state.kind === "closing" ? state.progress : state.kind === "closed" ? 1 : 0;
+                                    const selected = selectedGrid === app.id;
                                     return (
-                                      <motion.div
+                                      <motion.button
                                         key={app.id}
+                                        type="button"
                                         layout
-                                        initial={{ opacity: 0, y: 6 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                                        className="relative overflow-hidden rounded-lg bg-white/[0.04] px-2 py-1.5"
+                                        initial={{ opacity: 0, scale: 0.9 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.6 }}
+                                        data-app={app.id}
+                                        aria-pressed={selected}
+                                        aria-label={`${app.name} · ${app.mem} · ${app.uptime}`}
+                                        title={`${app.name} · ${app.mem} · ${app.energy} Energy`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          playClickPop();
+                                          setSelectedGrid(selected ? null : app.id);
+                                        }}
+                                        className={`notch-ring-button flex min-w-0 flex-col items-center gap-0.5 rounded-[12px] px-0.5 py-1 ${selected ? "bg-white/[0.10]" : ""}`}
                                       >
-                                        <div className="flex items-center gap-2">
-                                          <AppGlyph glyph={app.glyph} gradient={app.gradient} size={16} />
-                                          <div className="min-w-0 w-[72px] sm:w-[88px]">
-                                            <p className="truncate text-[11.5px] font-semibold text-white">
-                                              {app.short}
-                                            </p>
-                                          </div>
-                                          <div className="h-1.5 min-w-0 flex-1 rounded-full bg-white/[0.08]">
-                                            <div
-                                              className="h-full rounded-full"
-                                              style={{
-                                                width: `${app.share * 100}%`,
-                                                background: CAT[app.category],
-                                              }}
-                                            />
-                                          </div>
-                                          <span className="hidden w-12 shrink-0 text-right text-[10px] font-semibold tabular-nums text-white/70 sm:inline">
-                                            {app.ram}
-                                          </span>
-                                          <EnergyPill tier={app.energy} />
-                                          {renderRowActions(app.id)}
-                                        </div>
-                                        {progress > 0 && (
-                                          <div className="absolute inset-x-2 bottom-0 h-0.5 overflow-hidden rounded-full bg-white/5">
-                                            <motion.div
-                                              className="h-full rounded-full bg-gradient-to-r from-red-500 via-orange-400 to-red-500"
-                                              animate={{ width: `${progress * 100}%` }}
-                                              transition={{ duration: 0.35 }}
-                                            />
-                                          </div>
-                                        )}
-                                      </motion.div>
+                                        <ConsumptionRing app={app} state={state} selected={selected} />
+                                        <span className="w-full truncate text-center text-[9.5px] font-semibold text-white/92">
+                                          {app.short}
+                                        </span>
+                                        <span className="w-full truncate text-center text-[7.5px] font-medium tabular-nums text-white/50 sm:text-[8.5px]">
+                                          {app.mem} · {app.uptime}
+                                        </span>
+                                      </motion.button>
                                     );
                                   })}
                                 </AnimatePresence>
                               </div>
 
-                              {removedRows.size > 0 && (
+                              {!selectedApp && (
+                                <p className="text-center text-[9.5px] font-medium text-white/45">
+                                  Tap an app icon to Switch, Quit, or close one Chrome profile
+                                </p>
+                              )}
+
+                              <AnimatePresence initial={false}>
+                                {selectedApp && (() => {
+                                  const app = selectedApp;
+                                  const state = rowActions[app.id] ?? { kind: "idle" as const };
+                                  const windows = (APP_WINDOWS[app.id] ?? []).filter((w) => !closedWindows.has(w.id));
+                                  const isBrowser = app.multi === "browser" || app.id === "safari";
+                                  const memLabel = app.memMB >= 1024 ? `${(app.memMB / 1024).toFixed(1)} GB` : `${app.memMB} MB`;
+                                  return (
+                                    <motion.div
+                                      key={`inspector-${app.id}`}
+                                      data-testid="cpu-inspector"
+                                      initial={{ opacity: 0, y: -6, height: 0 }}
+                                      animate={{ opacity: 1, y: 0, height: "auto" }}
+                                      exit={{ opacity: 0, y: -4, height: 0 }}
+                                      transition={{ duration: 0.22 }}
+                                      className="overflow-hidden"
+                                    >
+                                      <FrostCard className="notch-inspector space-y-2 p-2.5">
+                                        <div className="flex items-center gap-2">
+                                          <AppGlyph glyph={app.glyph} gradient={app.gradient} size={26} />
+                                          <div className="min-w-0 flex-1">
+                                            <p className="truncate text-[12.5px] font-bold text-white">{app.name}</p>
+                                            <p className="truncate text-[10px] font-medium tabular-nums text-white/55">
+                                              {memLabel} · {app.uptime} today · {app.energy} Energy
+                                            </p>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            aria-label="Close inspector"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              playClickPop();
+                                              setSelectedGrid(null);
+                                            }}
+                                            className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-white/70 hover:bg-white/20"
+                                          >
+                                            ✕
+                                          </button>
+                                        </div>
+
+                                        {state.kind === "idle" ? (
+                                          <div className="flex items-center gap-1.5">
+                                            <ActionPill title="Switch" tone="focus" onClick={() => startSwitch(app.id)} />
+                                            <ActionPill title="Quit App" tone="danger" onClick={() => startQuit(app.id)} />
+                                          </div>
+                                        ) : state.kind === "switching" ? (
+                                          <RowStatusPill label={`Switching to ${app.short}…`} tone="focus" />
+                                        ) : state.kind === "requesting" ? (
+                                          <RowStatusPill label="Requesting quit…" tone="danger" />
+                                        ) : state.kind === "closing" ? (
+                                          <RowStatusPill label="Closing…" tone="danger" />
+                                        ) : (
+                                          <RowStatusPill label="Closed ✓" tone="success" />
+                                        )}
+
+                                        {windows.length > 0 && (
+                                          <div className="space-y-1">
+                                            <SectionLabel text={isBrowser ? "Profiles & Windows" : "Open Windows"} />
+                                            <AnimatePresence initial={false}>
+                                              {windows.map((w) => {
+                                                const ws = windowActions[w.id];
+                                                return (
+                                                  <motion.div
+                                                    key={w.id}
+                                                    layout
+                                                    initial={{ opacity: 0 }}
+                                                    animate={{ opacity: 1 }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    className="flex items-center gap-1.5 overflow-hidden rounded-[8px] bg-white/[0.05] px-2 py-1.5"
+                                                  >
+                                                    <div className="min-w-0 flex-1">
+                                                      <p className="truncate text-[10.5px] font-semibold text-white/90">{w.title}</p>
+                                                      {w.tabs !== undefined && (
+                                                        <p className="text-[9px] font-medium text-white/45">
+                                                          {w.tabs} tab{w.tabs === 1 ? "" : "s"}
+                                                        </p>
+                                                      )}
+                                                    </div>
+                                                    {ws === "focusing" ? (
+                                                      <RowStatusPill label="Focusing…" tone="focus" />
+                                                    ) : ws === "focused" ? (
+                                                      <RowStatusPill label="Focused ✓" tone="success" />
+                                                    ) : ws === "closing" ? (
+                                                      <RowStatusPill label={w.profile ? "Closing profile…" : "Closing window…"} tone="danger" />
+                                                    ) : ws === "closed" ? (
+                                                      <RowStatusPill label="Closed ✓" tone="success" />
+                                                    ) : (
+                                                      <div className="flex items-center gap-1">
+                                                        <ActionPill title="Focus" tone="focus" onClick={() => focusWindowEntry(w.id, app.short)} />
+                                                        <ActionPill
+                                                          title="Close"
+                                                          tone="danger"
+                                                          onClick={() => closeWindowEntry(w.id)}
+                                                        />
+                                                      </div>
+                                                    )}
+                                                  </motion.div>
+                                                );
+                                              })}
+                                            </AnimatePresence>
+                                          </div>
+                                        )}
+                                      </FrostCard>
+                                    </motion.div>
+                                  );
+                                })()}
+                              </AnimatePresence>
+
+                              {(removedRows.size > 0 || closedWindows.size > 0) && (
                                 <button
                                   type="button"
                                   onClick={restoreDemo}
@@ -1370,7 +1694,8 @@ export default function NotchDemo() {
                                 </button>
                               )}
                             </>
-                          )}
+                            );
+                          })()}
 
                           {cpuScope === "24h" && (
                             <>
@@ -1562,6 +1887,49 @@ export default function NotchDemo() {
                               </FrostCard>
                             ))}
                           </div>
+
+                          <FrostCard className="space-y-1.5 p-2" >
+                            <div className="flex items-center gap-1.5 px-0.5" data-testid="ai-conversations">
+                              <SectionLabel text="Active Conversations" />
+                              <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[9px] font-bold text-white/55">
+                                {CONVERSATIONS.length}
+                              </span>
+                              <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-300/90">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Live
+                              </span>
+                            </div>
+                            {CONVERSATIONS.map((c) => {
+                              const js = jumpState[c.id];
+                              const dot = c.state === "Thinking" ? "#FF9E47" : c.state === "Loaded" ? "#59B8FF" : "#51E08C";
+                              return (
+                                <div
+                                  key={c.id}
+                                  className="notch-conv-row flex items-center gap-2 rounded-[10px] bg-white/[0.06] px-2 py-1.5"
+                                >
+                                  <span className="relative inline-flex shrink-0">
+                                    <AppGlyph glyph={c.glyph} gradient={c.gradient} size={22} />
+                                    <span
+                                      className="absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full ring-1 ring-black/40"
+                                      style={{ background: dot }}
+                                    />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[11.5px] font-semibold text-white">{c.title}</p>
+                                    <p className="truncate text-[9.5px] text-white/50">
+                                      {c.summary} · {c.state}
+                                    </p>
+                                  </div>
+                                  {js === "opening" ? (
+                                    <RowStatusPill label="Opening…" tone="focus" />
+                                  ) : js === "opened" ? (
+                                    <RowStatusPill label={"Opened in " + c.app + " ✓"} tone="success" />
+                                  ) : (
+                                    <ActionPill title="Open ↗" tone="focus" onClick={() => jumpToConversation(c.id, c.app)} />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </FrostCard>
                         </motion.div>
                       )}
 
