@@ -40,6 +40,13 @@ final class CornerGestureManager {
         return AXIsProcessTrustedWithOptions(options)
     }
 
+    /// Explicit user action — may show the Accessibility trust dialog.
+    @discardableResult
+    static func requestAccessibilityPrompt() -> Bool {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        return AXIsProcessTrustedWithOptions(options)
+    }
+
     static func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
@@ -301,8 +308,9 @@ final class CornerGestureManager {
             record(symbol: action.symbol, title: model.islandExpanded ? "Notch Opened" : "Notch Closed", target: "Notchi", corner: corner, via: source)
 
         case .lockScreen:
-            model.lockNow(automatic: false)
-            model.lastGestureStatus = "Locked screen (\(source))"
+            if model.lockNow(automatic: false) {
+                model.lastGestureStatus = "Locked screen (\(source))"
+            }
         }
     }
 

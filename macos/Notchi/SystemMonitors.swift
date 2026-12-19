@@ -35,7 +35,8 @@ final class SystemMonitors: NSObject {
 
     func start() {
         startedAt = Date()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        // Do not request Notifications / Location / Bluetooth / folder access here.
+        // Permissions are granted one-by-one in Setup or when the user enables a feature.
         location.onLocation = { [weak self] location in
             Task { @MainActor in await self?.loadWeather(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude) }
         }
@@ -47,8 +48,9 @@ final class SystemMonitors: NSObject {
         refreshAirPods()
         refreshFocus()
         refreshBrightness(announce: false)
-        refreshWallpaper()
-        requestWeather()
+        if model.settings.data.wallpaperSource != .desktop {
+            refreshWallpaper()
+        }
         volumeListener = AudioSystem.observeVolume { [weak self] in
             Task { @MainActor in self?.noteVolume() }
         }
@@ -65,6 +67,23 @@ final class SystemMonitors: NSObject {
         periodic()
     }
 
+    /// Explicit user action — triggers the single Notifications system prompt.
+    func requestNotificationAccess(completion: ((Bool) -> Void)? = nil) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            Task { @MainActor in
+                if granted {
+                    self.model.settings.data.notificationsEnabled = true
+                }
+                completion?(granted)
+            }
+        }
+    }
+
+    /// Explicit user action — may show the Location prompt when no city is set.
+    func requestLocationWeather() {
+        location.request()
+    }
+
     func stop() {
         timers.forEach { $0.invalidate() }
         volumeListener?.cancel()
@@ -74,11 +93,14 @@ final class SystemMonitors: NSObject {
     }
 
     func requestWeather() {
+        guard model.settings.data.showWeather else { return }
         let city = model.settings.data.weatherCity.trimmingCharacters(in: .whitespaces)
         if !city.isEmpty {
             Task { await geocode(city) }
             return
         }
+        // Location prompt only when the user explicitly refreshes with an empty city
+        // (Settings / Setup "Grant Location"), never automatically at launch.
         location.request()
     }
 
@@ -127,12 +149,12 @@ final class SystemMonitors: NSObject {
         syncCorners()
         updateAwake()
         noteIdle()
-        if Int(Date().timeIntervalSince(startedAt)) % 60 < 5 {
-            // Weather is refreshed on its own 20 minute timer below.
-        }
-        if Date() > nextWeather && (model.weatherText == "--" || Int(Date().timeIntervalSince(startedAt)) % 1200 < 5) {
+        // Weather: only refresh when enabled and a city is set (no silent Location prompt).
+        let city = model.settings.data.weatherCity.trimmingCharacters(in: .whitespaces)
+        if model.settings.data.showWeather, !city.isEmpty,
+           Date() > nextWeather && (model.weatherText == "--" || Int(Date().timeIntervalSince(startedAt)) % 1200 < 5) {
             nextWeather = Date().addingTimeInterval(model.weatherText == "--" ? 45 : 1200)
-            requestWeather()
+            Task { await geocode(city) }
         }
     }
 
@@ -179,6 +201,11 @@ final class SystemMonitors: NSObject {
     }
 
     private var airPodsScanInFlight = false
+
+    /// Explicit Settings / Setup action after the user enables accessories.
+    func refreshAirPodsFromSettings() {
+        refreshAirPods()
+    }
 
     private func refreshAirPods() {
         guard model.settings.data.showAirPods else {
@@ -227,11 +254,14 @@ final class SystemMonitors: NSObject {
         switch model.settings.data.wallpaperSource {
         case .album:
             model.lightWallpaper = false
+            model.desktopWallpaper = nil
         case .abstract:
             model.lightWallpaper = false
+            model.desktopWallpaper = nil
         case .desktop:
-            // Reading the wallpaper file can block while a folder-access permission
-            // prompt is unanswered, so read it off the main thread.
+            // Reading the wallpaper file can prompt for folder access. Only do this
+            // after setup, and never at cold launch before the user opts in.
+            guard model.settings.data.setupComplete else { return }
             guard !wallpaperLoadInFlight, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return }
             wallpaperLoadInFlight = true
             Task.detached(priority: .utility) { [weak self] in
@@ -272,7 +302,8 @@ final class SystemMonitors: NSObject {
     }
 
     private func noteIdle() {
-        guard model.settings.data.lockEnabled, model.settings.data.setupComplete, !model.locked else { return }
+        guard model.settings.data.lockScreenEnabled, PasswordVault.isSet,
+              model.settings.data.setupComplete, !model.locked else { return }
         guard Date().timeIntervalSince(startedAt) > 12 else { return }
         guard let limit = model.settings.data.autoLock.seconds else { return }
         let kinds: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]
@@ -331,26 +362,24 @@ final class SystemMonitors: NSObject {
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
             URLQueryItem(name: "longitude", value: String(longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
-            URLQueryItem(name: "temperature_unit", value: model.settings.data.weatherUnits.queryValue)
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "temperature_unit", value: model.settings.data.weatherUnits.queryValue),
+            URLQueryItem(name: "timezone", value: "auto")
         ]
         guard let url = components?.url else { return }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let decoded = try JSONDecoder().decode(ForecastResponse.self, from: data)
             model.weatherText = "\(Int(decoded.current.temperature_2m.rounded()))°"
-            model.weatherSymbol = WeatherSymbols.symbol(for: decoded.current.weather_code)
-            if model.weatherDetail.isEmpty || model.weatherDetail.hasPrefix("WeatherKit") {
-                model.weatherDetail = "Open-Meteo"
-            } else if !model.weatherDetail.contains("Open-Meteo") {
-                model.weatherDetail = "Open-Meteo"
-            }
+            model.weatherSymbol = WeatherSymbols.symbol(for: decoded.current.weather_code, isDay: decoded.current.is_day != 0)
+            model.weatherDetail = "Open-Meteo"
         } catch {
             model.weatherDetail = error.localizedDescription
         }
     }
 
     private func notify(title: String, body: String) {
+        guard model.settings.data.notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -362,6 +391,7 @@ private struct ForecastResponse: Decodable {
     struct Current: Decodable {
         var temperature_2m: Double
         var weather_code: Int
+        var is_day: Int?
     }
     var current: Current
 }
@@ -375,10 +405,10 @@ private struct GeoResponse: Decodable {
 }
 
 enum WeatherSymbols {
-    static func symbol(for code: Int) -> String {
+    static func symbol(for code: Int, isDay: Bool = true) -> String {
         switch code {
-        case 0: return "sun.max.fill"
-        case 1, 2: return "cloud.sun.fill"
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1, 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
         case 3: return "cloud.fill"
         case 45, 48: return "cloud.fog.fill"
         case 51, 53, 55, 61, 63, 65, 80, 81, 82: return "cloud.rain.fill"

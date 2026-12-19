@@ -160,6 +160,8 @@ final class NowPlayingController {
 
     private func poll() async {
         guard model.settings.data.mediaEnabled, !polling else { return }
+        // Defer AppleScript / Automation prompts until first-run setup finishes.
+        guard model.settings.data.setupComplete || model.settings.data.demoMode else { return }
         polling = true
         defer { polling = false }
         if model.settings.data.demoMode {
