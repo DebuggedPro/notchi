@@ -90,6 +90,15 @@ final class AppModel: ObservableObject {
     @Published var aiRuntimeOverlays: [String: (Double, Double)] = [:]
     /// Per-app Switch / Quit in-flight state — keyed by family / agent id so only that row locks.
     @Published var appActionStates: [String: AppRowActionState] = [:]
+    /// Selected app in the Live CPU icon-ring grid (familyKey). Drives the inline inspector drawer.
+    @Published var selectedCPUAppKey: String?
+    /// Window / profile breakdown for the selected CPU app.
+    @Published var inspectorWindowProfiles: [AppWindowProfile] = []
+    @Published var inspectorProfilesLoading = false
+    /// Per-window Focus / Close feedback — keyed by `AppWindowProfile.id`.
+    @Published var windowActionStates: [String: AppRowActionState] = [:]
+    /// Live / 24h / 7d scope for the CPU tab (also used for expanded notch height).
+    @Published var activityScope: AppUsageScope = .live
     @Published var showArrival = false
     @Published var incomingImage: NSImage?
     @Published var incomingEffect: PortalEffect?
@@ -114,6 +123,8 @@ final class AppModel: ObservableObject {
     private var cpuSample: (TimeInterval, TimeInterval)?
     private var appActionTasks: [String: Task<Void, Never>] = [:]
     private var appActionSnapshots: [String: AppActionSnapshot] = [:]
+    private var windowActionTasks: [String: Task<Void, Never>] = [:]
+    private var inspectorLoadTask: Task<Void, Never>?
 
     var hasTrack: Bool { !title.isEmpty && title != "Nothing Playing" }
 
@@ -532,7 +543,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Live CPU rows plus any in-flight ghosts so Closed / Closing stay visible briefly.
-    func displayedTopCPUApps(limit: Int = 5) -> [TopCPUApp] {
+    func displayedTopCPUApps(limit: Int = 20) -> [TopCPUApp] {
         var apps = topCPUApps
         let liveKeys = Set(apps.map(\.familyKey))
         for (key, state) in appActionStates {
@@ -626,6 +637,9 @@ final class AppModel: ObservableObject {
                 }
                 if AppIconLookup.allTerminated(pids: trackedPIDs, bundleIdentifier: bundleIdentifier, name: name) {
                     self.setAppAction(key, .closed)
+                    if self.selectedCPUAppKey == key {
+                        self.selectCPUApp(nil)
+                    }
                     self.topCPUMonitor.sampleNow()
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     guard !Task.isCancelled else { return }
@@ -661,6 +675,107 @@ final class AppModel: ObservableObject {
             name: agent.name,
             isGUI: true
         )
+    }
+
+    // MARK: - CPU icon-ring inspector (windows / profiles)
+
+    func selectCPUApp(_ app: TopCPUApp?) {
+        guard let app else {
+            selectedCPUAppKey = nil
+            inspectorWindowProfiles = []
+            inspectorProfilesLoading = false
+            inspectorLoadTask?.cancel()
+            return
+        }
+        if selectedCPUAppKey == app.actionKey {
+            selectedCPUAppKey = nil
+            inspectorWindowProfiles = []
+            inspectorProfilesLoading = false
+            inspectorLoadTask?.cancel()
+            return
+        }
+        selectedCPUAppKey = app.actionKey
+        refreshInspectorProfiles(for: app)
+    }
+
+    func selectedCPUApp() -> TopCPUApp? {
+        guard let key = selectedCPUAppKey else { return nil }
+        return displayedTopCPUApps(limit: 20).first { $0.actionKey == key }
+            ?? topCPUApps.first { $0.actionKey == key }
+    }
+
+    func refreshInspectorProfiles(for app: TopCPUApp) {
+        inspectorLoadTask?.cancel()
+        inspectorProfilesLoading = true
+        let browserTabs = browserTabsEnabled
+        let snapshot = app
+        inspectorLoadTask = Task { @MainActor [weak self] in
+            let profiles = await withCheckedContinuation { (cont: CheckedContinuation<[AppWindowProfile], Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    cont.resume(returning: AppWindowProfileService.profiles(
+                        for: snapshot,
+                        browserTabsEnabled: browserTabs
+                    ))
+                }
+            }
+            guard let self, !Task.isCancelled else { return }
+            // Drop stale results if the user selected a different app.
+            guard self.selectedCPUAppKey == snapshot.actionKey else { return }
+            self.inspectorWindowProfiles = profiles
+            self.inspectorProfilesLoading = false
+        }
+    }
+
+    func windowActionState(for id: String) -> AppRowActionState? {
+        windowActionStates[id]
+    }
+
+    func focusWindowProfile(_ profile: AppWindowProfile) {
+        if let existing = windowActionStates[profile.id], existing.locksRow { return }
+        setWindowAction(profile.id, .switching)
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            AppWindowProfileService.focus(profile)
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled else { return }
+            self.setWindowAction(profile.id, nil)
+        }
+        windowActionTasks[profile.id] = task
+    }
+
+    func closeWindowProfile(_ profile: AppWindowProfile) {
+        if let existing = windowActionStates[profile.id], existing.locksRow { return }
+        setWindowAction(profile.id, .closing(progress: 0.35, stepLabel: "Closing…"))
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let ok = AppWindowProfileService.close(profile)
+            if ok {
+                self.setWindowAction(profile.id, .closing(progress: 0.85, stepLabel: "Closing…"))
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                self.inspectorWindowProfiles.removeAll { $0.id == profile.id }
+                self.setWindowAction(profile.id, .closed)
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                self.setWindowAction(profile.id, nil)
+                if let app = self.selectedCPUApp() {
+                    self.refreshInspectorProfiles(for: app)
+                }
+            } else {
+                self.setWindowAction(profile.id, .needsAttention("Couldn't close"))
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                self.setWindowAction(profile.id, nil)
+            }
+        }
+        windowActionTasks[profile.id] = task
+    }
+
+    private func setWindowAction(_ key: String, _ state: AppRowActionState?) {
+        var next = windowActionStates
+        if let state {
+            next[key] = state
+        } else {
+            next.removeValue(forKey: key)
+        }
+        windowActionStates = next
     }
 
     private func setAppAction(_ key: String, _ state: AppRowActionState?) {

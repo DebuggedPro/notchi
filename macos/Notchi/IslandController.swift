@@ -155,6 +155,9 @@ private struct NotchLayoutFingerprint: Equatable {
     var portalProgress: Bool
     var displayID: String
     var simulateNotch: Bool
+    var activityScope: AppUsageScope
+    var selectedCPUAppKey: String?
+    var inspectorProfileCount: Int
 }
 
 @MainActor
@@ -182,7 +185,7 @@ private enum NotchSizeCalculator {
             showLyrics: model.showLyrics,
             showOutputPicker: model.showOutputPicker,
             outputCount: model.outputs.count,
-            topCPUCount: min(6, model.topCPUApps.count),
+            topCPUCount: min(20, model.topCPUApps.count),
             activeAICount: model.activeAIAgents.count,
             aiAgentCount: min(8, model.aiAgents.count),
             activityFeedCount: min(1, model.appCategoryGroups.count),
@@ -193,7 +196,10 @@ private enum NotchSizeCalculator {
             reminderCount: min(1, overview.reminders.count),
             portalProgress: model.portalProgress != nil,
             displayID: model.settings.data.displayID,
-            simulateNotch: model.settings.data.simulateNotch
+            simulateNotch: model.settings.data.simulateNotch,
+            activityScope: model.activityScope,
+            selectedCPUAppKey: model.selectedCPUAppKey,
+            inspectorProfileCount: min(8, model.inspectorWindowProfiles.count)
         )
     }
 
@@ -241,8 +247,21 @@ private enum NotchSizeCalculator {
             if !model.activeConversations.isEmpty { h += 28 + CGFloat(min(2, model.activeConversations.count) * 40) }
             if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
-            // Scope + icon halo (~70) + summary/chart (~110) + rows (~38 each with Switch/Quit) + tip (~28)
-            h += 70 + 110 + CGFloat(min(5, max(1, model.topCPUApps.count)) * 38) + 28
+            // Live: grouped bar (~64) + 5-col icon ring (up to 4 rows) + optional inspector + tip
+            // 24h/7d: halo (~70) + chart (~110) + usage rows
+            if model.activityScope == .live {
+                h += 64 // grouped consumption
+                let appCount = max(1, min(20, model.displayedTopCPUApps(limit: 20).count))
+                let gridRows = CGFloat((appCount + 4) / 5)
+                h += gridRows * 72
+                if model.selectedCPUAppKey != nil {
+                    let profileRows = min(8, max(0, model.inspectorWindowProfiles.count))
+                    h += 92 + CGFloat(profileRows) * 34
+                }
+                h += 28 // tip
+            } else {
+                h += 70 + 110 + CGFloat(min(5, max(1, model.appUsage24h.rows.count)) * 38) + 28
+            }
         case .ai:
             // Compact header (~74) + 2-col tiles (~78 each row with Switch/Quit) + active conversations + tip (~28)
             let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
@@ -269,7 +288,7 @@ private enum NotchSizeCalculator {
         case .today:
             tabCap = 440
         case .activity:
-            tabCap = 420
+            tabCap = 560
         case .ai:
             tabCap = 520
         default:

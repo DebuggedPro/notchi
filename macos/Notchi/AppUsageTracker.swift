@@ -392,7 +392,7 @@ final class AppUsageTracker {
         let now = Date()
         var rows: [AppUsageSummaryRow] = []
         var total: Double = 0
-        for app in apps.prefix(8) {
+        for app in apps.prefix(20) {
             let key = identityKey(bundleIdentifier: app.bundleIdentifier, name: app.name)
             let session = sessions[key].map { max(0, now.timeIntervalSince($0)) } ?? 0
             total += session
