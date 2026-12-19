@@ -145,64 +145,77 @@ export default function Home() {
         <CloudRight />
 
         <div className="section-container relative z-10 pt-10 sm:pt-12 md:pt-14 pb-20 md:pb-24">
+          {/* Notch-first load cascade: header wakes at 0.0s, then content builds downward */}
           <motion.div
             className="text-center max-w-4xl mx-auto"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
             style={{ y: heroY }}
           >
-            {/* Badge with Mascot */}
+            {/* 0.32s — version badge */}
             <motion.div
               className="badge-frosted mb-8 inline-flex items-center gap-2"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2 }}
+              initial={{ opacity: 0, y: 14, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.32, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
               <BadgeMascot />
               <span>v0.1.7 now available</span>
             </motion.div>
 
-            {/* Hero headline */}
-            <h1 className="text-hero mb-6">
+            {/* 0.46s — hero headline */}
+            <motion.h1
+              className="text-hero mb-6"
+              initial={{ opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.46, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
               Your notch,<br />
               finally alive.
-            </h1>
+            </motion.h1>
 
-            {/* Subheadline */}
-            <p className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10">
+            {/* 0.60s — subheadline */}
+            <motion.p
+              className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            >
               Notchi transforms your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures.
-            </p>
+            </motion.p>
 
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <MacDownloadButton className="btn-blue">
-                <AppleIcon className="w-5 h-5 shrink-0" />
-                Download for Mac
-              </MacDownloadButton>
-              <InteractiveButton
-                href="https://github.com/DebuggedPro/notchi"
-                className="btn-white"
-                onClick={handleGitHubClick}
-                external
-              >
-                <GitHubIcon className="w-4 h-4" />
-                View on GitHub
-              </InteractiveButton>
-            </div>
+            {/* 0.72s — CTAs + macOS note */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.72, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <MacDownloadButton className="btn-blue">
+                  <AppleIcon className="w-5 h-5 shrink-0" />
+                  Download for Mac
+                </MacDownloadButton>
+                <InteractiveButton
+                  href="https://github.com/DebuggedPro/notchi"
+                  className="btn-white"
+                  onClick={handleGitHubClick}
+                  external
+                >
+                  <GitHubIcon className="w-4 h-4" />
+                  View on GitHub
+                </InteractiveButton>
+              </div>
 
-            {/* System requirements */}
-            <p className="text-sm text-[#86868B] mt-6">
-              Free and open source. macOS 14 Sonoma or later.
-            </p>
+              <p className="text-sm text-[#86868B] mt-6">
+                Free and open source. macOS 14 Sonoma or later.
+              </p>
+            </motion.div>
           </motion.div>
 
-          {/* Interactive Notch Demo with Floating Mascot */}
+          {/* 0.86s — Interactive MacBook NotchDemo */}
           <div className="relative mt-16 max-w-4xl mx-auto">
             <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
+              initial={{ opacity: 0, y: 36, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.86, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             >
               <NotchDemo />
             </motion.div>
