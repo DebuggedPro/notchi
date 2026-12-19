@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { isSoundEnabled, toggleSound, playClickPop, initAudio } from "@/lib/sound";
 import { AppleIcon } from "@/components/AppleIcon";
+import { useDownloadModal, MACOS_DOWNLOAD_URL } from "@/lib/downloadModalContext";
 
 const navItems = [
   { name: "Features", href: "/features" },
@@ -66,6 +67,7 @@ export default function Header() {
     return isSoundEnabled();
   });
   const pathname = usePathname();
+  const { triggerDownload } = useDownloadModal();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -81,6 +83,12 @@ export default function Header() {
     const newState = toggleSound();
     setSoundActive(newState);
   }, []);
+
+  const handleMacDownload = useCallback(() => {
+    playClickPop();
+    triggerDownload(MACOS_DOWNLOAD_URL);
+    setIsMobileMenuOpen(false);
+  }, [triggerDownload]);
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
@@ -140,11 +148,15 @@ export default function Header() {
           {/* Right side - Activity bars + Download button */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <ActivityBars active={soundActive} onClick={handleSoundToggle} />
-            <Link href="/#download" className="btn-black-pill">
+            <button
+              type="button"
+              onClick={handleMacDownload}
+              className="btn-black-pill"
+            >
               <AppleIcon className="w-4 h-4 shrink-0" />
               <span>Download Notchi</span>
               <span className="ml-0.5">→</span>
-            </Link>
+            </button>
           </div>
 
           {/* Mobile menu button */}
@@ -208,14 +220,14 @@ export default function Header() {
                 <span className="text-sm text-[#6E6E73]">Sound effects</span>
                 <ActivityBars active={soundActive} onClick={handleSoundToggle} />
               </div>
-              <Link
-                href="/#download"
-                className="btn-blue mt-3 text-center"
-                onClick={() => setIsMobileMenuOpen(false)}
+              <button
+                type="button"
+                className="btn-blue mt-3 text-center w-full"
+                onClick={handleMacDownload}
               >
                 <AppleIcon className="w-4 h-4 shrink-0" />
                 Download Notchi
-              </Link>
+              </button>
             </nav>
           </motion.div>
         )}

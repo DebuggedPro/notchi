@@ -8,20 +8,33 @@ Built with SwiftUI, AppKit, and Network.framework. The Mac app's bundle identifi
 
 | App | Download |
 | --- | --- |
-| **Notchi for macOS** | [⬇ Notchi.dmg](https://github.com/DebuggedPro/notchi/releases/latest/download/Notchi.dmg) |
+| **Notchi for macOS** | [⬇ Notchi.dmg (v0.1.2, 2.7 MB)](https://notchi-lovat.vercel.app/downloads/Notchi.dmg) |
 | **Notchi Portal for iPhone** | [⬇ Notchi-Portal-iOS.ipa (v0.1.1, 535 KB)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa) |
 
 All releases: [github.com/DebuggedPro/notchi/releases/latest](https://github.com/DebuggedPro/notchi/releases/latest)
 
 ### Install Notchi on the Mac
 
-1. Download `Notchi.dmg`, double-click to open it, and drag **Notchi** into **Applications**.
-2. Open **Notchi** from your Applications folder.
-3. The build is ad-hoc signed and not notarized. If macOS says it cannot verify the app, right-click `Notchi.app`, choose **Open**, then confirm **Open**.
-4. For corner gestures that close tabs or windows, minimize windows, or dismiss dialogs, open **Settings → Gestures → Open Accessibility Settings** and turn on **Notchi** under **Privacy & Security → Accessibility**. Quitting or hiding apps does not need this permission.
-5. On first launch, a short **Welcome to Notchi** setup appears.
+1. Download `Notchi.dmg` from [notchi-lovat.vercel.app/downloads/Notchi.dmg](https://notchi-lovat.vercel.app/downloads/Notchi.dmg) or the [GitHub releases page](https://github.com/DebuggedPro/notchi/releases/latest).
+2. Open the DMG and drag **Notchi** into your **Applications** folder, then open it.
+3. **If macOS shows "Notchi" Not Opened:**
+   - Click **Done** on the popup.
+   - Open **System Settings → Privacy & Security**.
+   - Scroll to the bottom and click **Open Anyway** next to `"Notchi" was blocked`.
+   - Click **Open** to launch Notchi. (You only need to do this once.)
+4. **Alternative — Terminal command:**
+   ```bash
+   xattr -cr /Applications/Notchi.app
+   ```
+   *(Or `xattr -cr ~/Downloads/Notchi.app` if you're opening it straight from Downloads.)*
+5. For corner gestures that close tabs or windows, minimize windows, or dismiss dialogs, open **Settings → Gestures → Open Accessibility Settings** and turn on **Notchi** under **Privacy & Security → Accessibility**. Quitting or hiding apps does not need this permission.
+6. On first launch, a short **Welcome to Notchi** setup appears.
 
 Requires a Mac running macOS 14 or later. The notch layout is designed for MacBooks with a hardware notch; on other displays the bar sits at the top center of the screen.
+
+> **Why does macOS show this warning? Is Notchi safe?**
+>
+> macOS shows this default notice for every early-access or indie macOS app that hasn't been notarized with an Apple Developer ID yet — it does **not** mean the app is unsafe. Notchi is **100% open source** (every line of code is inspectable on GitHub), runs **100% locally on your Mac**, collects **zero telemetry**, and never uploads your files or screen data.
 
 ### Install Notchi Portal on the iPhone
 

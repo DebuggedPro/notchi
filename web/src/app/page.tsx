@@ -12,8 +12,10 @@ import FAQ from "@/components/FAQ";
 import Waitlist from "@/components/Waitlist";
 import { FloatingMascot, BadgeMascot } from "@/components/Mascot";
 import { triggerMascotEvent } from "@/lib/mascotContext";
+import { useDownloadModal, MACOS_DOWNLOAD_URL } from "@/lib/downloadModalContext";
 import { playClickPop, playHoverTick } from "@/lib/sound";
 import { AppleIcon } from "@/components/AppleIcon";
+import { InstallGuideCompact } from "@/components/InstallGuideCard";
 
 const appIcons = [
   { name: "Finder", emoji: "📁", icon: "/icons/folder.png" },
@@ -88,6 +90,38 @@ function InteractiveButton({
   );
 }
 
+function MacDownloadButton({
+  className,
+  children,
+}: {
+  className: string;
+  children: React.ReactNode;
+}) {
+  const { triggerDownload } = useDownloadModal();
+
+  const handleClick = () => {
+    playClickPop();
+    triggerMascotEvent("jump");
+    triggerDownload(MACOS_DOWNLOAD_URL);
+  };
+
+  const handleMouseEnter = () => {
+    playHoverTick();
+  };
+
+  return (
+    <motion.button
+      className={className}
+      onClick={handleClick}
+      onMouseEnter={handleMouseEnter}
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
 export default function Home() {
   const heroRef = useRef(null);
   const { scrollYProgress } = useScroll({
@@ -95,10 +129,6 @@ export default function Home() {
     offset: ["start start", "end start"],
   });
   const heroY = useTransform(scrollYProgress, [0, 1], [0, 100]);
-
-  const handleDownloadClick = () => {
-    triggerMascotEvent("jump");
-  };
 
   const handleGitHubClick = () => {
     triggerMascotEvent("wave");
@@ -146,14 +176,10 @@ export default function Home() {
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <InteractiveButton
-                href="#download"
-                className="btn-blue"
-                onClick={handleDownloadClick}
-              >
+              <MacDownloadButton className="btn-blue">
                 <AppleIcon className="w-5 h-5 shrink-0" />
                 Download for Mac
-              </InteractiveButton>
+              </MacDownloadButton>
               <InteractiveButton
                 href="https://github.com/DebuggedPro/notchi"
                 className="btn-white"
@@ -583,15 +609,10 @@ export default function Home() {
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <InteractiveButton
-                href="https://github.com/DebuggedPro/notchi/releases/latest/download/Notchi.dmg"
-                className="btn-blue"
-                onClick={handleDownloadClick}
-                external
-              >
+              <MacDownloadButton className="btn-blue">
                 <AppleIcon className="w-5 h-5 shrink-0" />
                 Download for Mac
-              </InteractiveButton>
+              </MacDownloadButton>
               <InteractiveButton
                 href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa"
                 className="btn-white"
@@ -606,6 +627,11 @@ export default function Home() {
             <p className="text-sm text-[#86868B] mt-6">
               Free and open source. macOS 14+. iPhone app requires Xcode or Apple Configurator.
             </p>
+
+            {/* Install Guide Link */}
+            <div className="mt-8 max-w-md mx-auto">
+              <InstallGuideCompact />
+            </div>
           </motion.div>
 
           {/* Feature highlights with Mascot */}

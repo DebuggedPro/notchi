@@ -6,6 +6,30 @@ import Link from "next/link";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
 import { BadgeMascot } from "@/components/Mascot";
 import { AppleIcon } from "@/components/AppleIcon";
+import InstallGuideCard from "@/components/InstallGuideCard";
+import { useDownloadModal, MACOS_DOWNLOAD_URL } from "@/lib/downloadModalContext";
+import { playClickPop, playHoverTick } from "@/lib/sound";
+
+function MacDownloadButton({ className, children }: { className: string; children: React.ReactNode }) {
+  const { triggerDownload } = useDownloadModal();
+
+  const handleClick = () => {
+    playClickPop();
+    triggerDownload(MACOS_DOWNLOAD_URL);
+  };
+
+  return (
+    <motion.button
+      className={className}
+      onClick={handleClick}
+      onMouseEnter={playHoverTick}
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+    >
+      {children}
+    </motion.button>
+  );
+}
 
 const steps = [
   {
@@ -218,8 +242,34 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
+      {/* macOS Install Guide */}
+      <section className="py-24 bg-white scroll-mt-20">
+        <div className="section-container max-w-3xl">
+          <motion.div
+            className="text-center mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <h2 className="text-section-title mb-4">
+              macOS Installation Guide
+            </h2>
+            <p className="text-body">
+              First time installing? Here&apos;s everything you need to know.
+            </p>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <InstallGuideCard showTitle={false} />
+          </motion.div>
+        </div>
+      </section>
+
       {/* CTA */}
-      <section className="py-24 bg-white">
+      <section className="py-24 bg-[#F8F8FA]">
         <div className="section-container text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -233,10 +283,10 @@ export default function HowItWorksPage() {
               Download Notchi for free and transform your MacBook notch.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/#download" className="btn-blue">
+              <MacDownloadButton className="btn-blue">
                 <AppleIcon className="w-5 h-5 shrink-0" />
                 Download Notchi
-              </Link>
+              </MacDownloadButton>
               <Link href="/docs" className="btn-white">
                 Read the docs
               </Link>
