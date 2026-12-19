@@ -845,7 +845,7 @@ struct NotchActivityTab: View {
                 .strokeBorder(NotchPalette.green.opacity(0.85), lineWidth: 2.2)
                 .frame(width: 44, height: 44)
                 .allowsHitTesting(false)
-        case .needsAttention, .none:
+        case .needsAttention:
             EmptyView()
         }
     }
