@@ -65,6 +65,7 @@ final class NotchLayoutState: ObservableObject {
 }
 
 /// `NSHostingView` that ignores hits outside the live notch silhouette.
+@MainActor
 private final class PassthroughHostingView<Content: View>: NSHostingView<Content> {
     var hitBridge: NotchHitBridge?
 
@@ -113,6 +114,7 @@ private struct NotchLayoutFingerprint: Equatable {
     var simulateNotch: Bool
 }
 
+@MainActor
 private enum NotchSizeCalculator {
     static func fingerprint(model: AppModel) -> NotchLayoutFingerprint {
         let overview = model.todayOverview
