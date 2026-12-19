@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="safariGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="24" r="20" fill="url(#safariGrad)"/>
+  <circle cx="24" cy="24" r="17" fill="none" stroke="#fff" stroke-width="1.5"/>
+  <polygon points="24,8 26,22 24,40 22,22" fill="#fff"/>
+  <polygon points="8,24 22,22 40,24 22,26" fill="#fff"/>
+  <polygon points="24,24 30,14 24,24 18,34" fill="#f43f5e"/>
+  <polygon points="24,24 14,18 24,24 34,30" fill="#f43f5e"/>
+  <circle cx="24" cy="24" r="3" fill="#fff"/>
+</svg>
