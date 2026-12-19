@@ -24,7 +24,7 @@ const steps = [
       "The app is ad-hoc signed and not notarized",
       "You only need to do this once",
     ],
-    icon: "📥",
+    icon: "/icons/download.png",
   },
   {
     number: "02",
@@ -35,7 +35,7 @@ const steps = [
       "Turn on Notchi under Privacy & Security → Accessibility",
       "Quitting or hiding apps does not need this permission",
     ],
-    icon: "🔐",
+    icon: "/icons/shield.png",
   },
   {
     number: "03",
@@ -46,7 +46,7 @@ const steps = [
       "Open Notchi → Settings → Portal on your Mac",
       "Scan the QR code with the Notchi Portal app",
     ],
-    icon: "📱",
+    icon: "/icons/iphone.png",
   },
   {
     number: "04",
@@ -57,7 +57,7 @@ const steps = [
       "Set custom actions for each screen corner",
       "Configure per-app equalizer curves",
     ],
-    icon: "🎨",
+    icon: "/icons/paint.png",
   },
 ];
 
@@ -107,7 +107,13 @@ export default function HowItWorksPage() {
               <div className={index % 2 === 1 ? "lg:order-2" : ""}>
                 <div className="flex items-center gap-4 mb-4">
                   <span className="text-sm text-[#86868B]">{step.number}</span>
-                  <span className="text-4xl">{step.icon}</span>
+                  <Image
+                    src={step.icon}
+                    alt=""
+                    width={48}
+                    height={48}
+                    className="w-12 h-12 object-contain"
+                  />
                 </div>
                 <h2 className="text-section-title mb-4">{step.title}</h2>
                 <p className="text-body mb-6">{step.description}</p>
@@ -192,9 +198,9 @@ export default function HowItWorksPage() {
 
           <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
             {[
-              { num: "1️⃣", title: "Move to corner", desc: "Move your pointer inside a screen corner. This by itself does not trigger anything." },
-              { num: "2️⃣", title: "Trigger gesture", desc: "Two-finger swipe, scroll wheel, middle-click, or Option + left-click while in the corner." },
-              { num: "3️⃣", title: "Action runs", desc: "The notch briefly shows which action was triggered. Safe quitting respects unsaved changes." },
+              { icon: "/icons/hand-cursor.png", title: "Move to corner", desc: "Move your pointer inside a screen corner. This by itself does not trigger anything." },
+              { icon: "/icons/swipe.png", title: "Trigger gesture", desc: "Two-finger swipe, scroll wheel, middle-click, or Option + left-click while in the corner." },
+              { icon: "/icons/bolt.png", title: "Action runs", desc: "The notch briefly shows which action was triggered. Safe quitting respects unsaved changes." },
             ].map((step, i) => (
               <motion.div
                 key={step.title}
@@ -204,7 +210,13 @@ export default function HowItWorksPage() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
               >
-                <span className="text-3xl mb-4 block">{step.num}</span>
+                <Image
+                  src={step.icon}
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="w-12 h-12 mb-4 object-contain"
+                />
                 <h3 className="text-[#1D1D1F] font-semibold mb-2">{step.title}</h3>
                 <p className="text-[#6E6E73] text-sm">{step.desc}</p>
               </motion.div>

@@ -9,6 +9,7 @@ const footerLinks = {
     { name: "How it works", href: "/how-it-works" },
     { name: "Changelog", href: "/changelog" },
     { name: "Docs", href: "/docs" },
+    { name: "About", href: "/about" },
   ],
   download: [
     { name: "macOS", href: "https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip" },

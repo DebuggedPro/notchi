@@ -325,15 +325,15 @@ export default function FeaturesPage() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: "🔋", title: "Battery Monitoring", desc: "Charging indicators, Low Power Mode, optional notifications" },
-              { icon: "🔊", title: "Volume & Brightness HUD", desc: "Beautiful system overlays in the notch area" },
-              { icon: "🎧", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut support" },
-              { icon: "🌤️", title: "Weather", desc: "Open-Meteo using approximate location or chosen city" },
-              { icon: "🎯", title: "Focus Status", desc: "See and toggle Focus from the notch" },
-              { icon: "🤖", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts" },
-              { icon: "⏱️", title: "Clock Timers", desc: "Ring, pulse, and haptics until dismissed" },
-              { icon: "📋", title: "Menu Bar Panel", desc: "Glass panel with outputs, activities, equalizer, settings" },
-              { icon: "🎨", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes" },
+              { icon: "/icons/battery.png", title: "Battery Monitoring", desc: "Charging indicators, Low Power Mode, optional notifications" },
+              { icon: "/icons/volume.png", title: "Volume & Brightness HUD", desc: "Beautiful system overlays in the notch area" },
+              { icon: "/icons/headphones.png", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut support" },
+              { icon: "/icons/weather.png", title: "Weather", desc: "Open-Meteo using approximate location or chosen city" },
+              { icon: "/icons/target.png", title: "Focus Status", desc: "See and toggle Focus from the notch" },
+              { icon: "/icons/robot.png", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts" },
+              { icon: "/icons/timer.png", title: "Clock Timers", desc: "Ring, pulse, and haptics until dismissed" },
+              { icon: "/icons/menu.png", title: "Menu Bar Panel", desc: "Glass panel with outputs, activities, equalizer, settings" },
+              { icon: "/icons/paint.png", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes" },
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}
@@ -343,7 +343,13 @@ export default function FeaturesPage() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.05 }}
               >
-                <span className="text-2xl mb-3 block">{feature.icon}</span>
+                <Image
+                  src={feature.icon}
+                  alt={feature.title}
+                  width={40}
+                  height={40}
+                  className="w-10 h-10 mb-3 object-contain"
+                />
                 <h4 className="text-[#1D1D1F] font-semibold mb-2">{feature.title}</h4>
                 <p className="text-[#6E6E73] text-sm">{feature.desc}</p>
               </motion.div>
