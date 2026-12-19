@@ -785,28 +785,7 @@ enum AIAgentDetector {
 
 enum OllamaLocalAPI {
     static func activeModels() -> [OllamaModelInfo] {
-        guard let url = URL(string: "http://127.0.0.1:11434/api/ps") else { return [] }
-        var request = URLRequest(url: url, timeoutInterval: 0.6)
-        request.httpMethod = "GET"
-        let semaphore = DispatchSemaphore(value: 0)
-        var models: [OllamaModelInfo] = []
-        let task = URLSession.shared.dataTask(with: request) { data, _, _ in
-            defer { semaphore.signal() }
-            guard let data,
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let list = json["models"] as? [[String: Any]] else { return }
-            for item in list {
-                let name = (item["name"] as? String) ?? (item["model"] as? String) ?? ""
-                guard !name.isEmpty else { continue }
-                let size = (item["size"] as? NSNumber)?.int64Value
-                    ?? (item["size_vram"] as? NSNumber)?.int64Value
-                    ?? 0
-                models.append(OllamaModelInfo(name: name, sizeBytes: size))
-            }
-        }
-        task.resume()
-        _ = semaphore.wait(timeout: .now() + 0.65)
-        return models
+        activeModels(timeout: 0.6)
     }
 }
 

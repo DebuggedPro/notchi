@@ -234,19 +234,23 @@ private enum NotchSizeCalculator {
         h += 34 // segmented tab bar
         switch model.notchTab {
         case .today:
-            // Energy+upcoming (~96) + icon halo runtime (~78) + optional connect (~32) + share (~40) + tip (~28)
+            // Energy+upcoming (~96) + icon halo runtime (~78) + optional connect (~32) + happening now (~90) + share (~40) + tip (~28)
             h += 172
             if !model.appUsage24h.rows.isEmpty || !model.appUsage7d.rows.isEmpty { h += 78 }
             if !model.todayOverview.calendarAuthorized || !model.todayOverview.remindersAuthorized { h += 34 }
+            if !model.activeConversations.isEmpty { h += 28 + CGFloat(min(2, model.activeConversations.count) * 40) }
             if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
             // Scope + icon halo (~70) + summary/chart (~110) + rows (~38 each with Switch/Quit) + tip (~28)
             h += 70 + 110 + CGFloat(min(5, max(1, model.topCPUApps.count)) * 38) + 28
         case .ai:
-            // Compact header (~74) + 2-col tiles (~78 each row with Switch/Quit) + tip (~28)
+            // Compact header (~74) + 2-col tiles (~78 each row with Switch/Quit) + active conversations + tip (~28)
             let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
             h += 74 + rows * 78 + 28
             if model.aiAgents.isEmpty { h += 20 }
+            // Active Conversations section: header + up to 4 compact rows
+            let convoCount = min(4, max(1, model.activeConversations.isEmpty ? 1 : model.activeConversations.count))
+            h += 34 + CGFloat(convoCount) * 48
         case .media:
             h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
             if model.showOutputPicker { h += CGFloat(min(4, max(1, model.outputs.count)) * 24 + 20) }
@@ -258,13 +262,16 @@ private enum NotchSizeCalculator {
             h += 380
         }
         h += 16 // bottom padding
-        // Keep Today / CPU / AI crisp (~300–400, Today nearer Media) while Settings/Media can still grow.
+        // Keep Today / CPU / AI crisp while Settings/Media can still grow.
+        // AI grows for Active Conversations; panel content scrolls when capped.
         let tabCap: CGFloat
         switch model.notchTab {
         case .today:
-            tabCap = 380
-        case .activity, .ai:
+            tabCap = 440
+        case .activity:
             tabCap = 420
+        case .ai:
+            tabCap = 520
         default:
             tabCap = NotchMotion.maxNotchHeight
         }
