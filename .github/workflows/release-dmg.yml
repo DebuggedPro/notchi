@@ -30,6 +30,11 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
+      - name: Install dmgbuild
+        run: |
+          python3 -m pip install --user dmgbuild
+          echo "$(python3 -c 'import site; print(site.USER_BASE)')/bin" >> "$GITHUB_PATH"
+
       - name: Build DMG and ZIP
         run: ./scripts/build-dmg.sh
 
