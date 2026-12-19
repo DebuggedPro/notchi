@@ -5,16 +5,18 @@ import SwiftUI
 struct PlayerCard: View {
     @ObservedObject var model: AppModel
     var style: PlayerStyle
+    @AppStorage(GlassStyle.storageKey) private var glassStyleRaw: String = GlassStyle.defaultRawValue
 
     private var content: PlayerContent { model.playerContent }
+    private var glassStyle: GlassStyle { GlassStyle(rawStored: glassStyleRaw) }
     private var chrome: Chrome {
         if style == .island {
             return Chrome.forAppearance(.matteBlack, lightWallpaper: false)
         }
         if style == .lock {
-            return Chrome.forAppearance(.liquidGlass, lightWallpaper: model.lightWallpaper)
+            return Chrome.forAppearance(.liquidGlass, lightWallpaper: model.lightWallpaper, glassStyle: glassStyle)
         }
-        return Chrome.forAppearance(content.appearance, lightWallpaper: false)
+        return Chrome.forAppearance(content.appearance, lightWallpaper: false, glassStyle: glassStyle)
     }
 
     @State private var artTilt: Double = 0
@@ -270,6 +272,7 @@ struct ConditionalGlassCard: ViewModifier {
 struct HUDView: View {
     var kind: HUDKind
     var embeddedInNotch: Bool = false
+    @AppStorage(GlassStyle.storageKey) private var glassStyleRaw: String = GlassStyle.defaultRawValue
 
     var body: some View {
         HStack(spacing: 10) {
@@ -307,7 +310,11 @@ struct HUDView: View {
         .foregroundStyle(.white)
         .padding(.horizontal, embeddedInNotch ? 8 : 16)
         .frame(height: embeddedInNotch ? 38 : 48)
-        .modifier(ConditionalGlassCard(enabled: !embeddedInNotch, chrome: Chrome.forAppearance(.liquidGlass), radius: 24))
+        .modifier(ConditionalGlassCard(
+            enabled: !embeddedInNotch,
+            chrome: Chrome.forAppearance(.liquidGlass, glassStyle: GlassStyle(rawStored: glassStyleRaw)),
+            radius: 24
+        ))
     }
 
     private func bar(_ value: Double) -> some View {

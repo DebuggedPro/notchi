@@ -41,18 +41,31 @@ struct NotchScopePill: View {
                 } label: {
                     Text(scope.title)
                         .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(selection == scope ? Color.black : Color.white.opacity(0.7))
+                        .foregroundStyle(selection == scope ? Color.white : Color.white.opacity(0.7))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(
-                            Capsule().fill(selection == scope ? Color.white : Color.white.opacity(0.08))
+                            Capsule()
+                                .fill(selection == scope ? Color.white.opacity(0.20) : Color.white.opacity(0.08))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            selection == scope ? Color.white.opacity(0.42) : Color.clear,
+                                            lineWidth: 0.9
+                                        )
+                                )
+                                .shadow(
+                                    color: selection == scope ? Color.black.opacity(0.28) : .clear,
+                                    radius: 3,
+                                    y: 1
+                                )
                         )
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .background(Capsule().fill(Color.white.opacity(0.08)))
     }
 }
 

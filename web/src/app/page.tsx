@@ -158,7 +158,7 @@ export default function Home() {
               transition={{ delay: 0.32, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
               <BadgeMascot />
-              <span>v0.1.12 now available</span>
+              <span>v0.1.13 now available</span>
             </motion.div>
 
             {/* 0.46s — hero headline */}
@@ -300,7 +300,7 @@ export default function Home() {
               The real Notchi
             </h2>
             <p className="text-white/80 text-lg max-w-xl mx-auto">
-              Try the interactive v0.1.12 menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
+              Try the interactive v0.1.13 Clear iOS Liquid Glass menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
             </p>
           </motion.div>
 
@@ -464,12 +464,12 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <p className="text-sm text-[#86868B] mb-4">New in v0.1.12</p>
+            <p className="text-sm text-[#86868B] mb-4">New in v0.1.13</p>
             <h2 className="text-section-title mb-4">
               More than a notch.
             </h2>
             <p className="text-body">
-              Compact OS Pulse, icon-first runtime, luminous Switch/Quit, and a live AI grid — built into Obsidian Liquid Glass.
+              Crystal-clear iOS Liquid Glass, top-notch silhouette polish, and a matching web showcase — with optional Obsidian tint.
             </p>
           </motion.div>
 
@@ -483,7 +483,7 @@ export default function Home() {
               { icon: "/icons/weather.png", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
               { icon: "/icons/equalizer.png", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
               { icon: "/icons/lock.png", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
-              { icon: "/icons/paint.png", title: "Appearances", desc: "Obsidian Liquid Glass, Light, and Dark themes." },
+              { icon: "/icons/paint.png", title: "Appearances", desc: "Clear iOS Liquid Glass (default), optional Obsidian, and Matte Black." },
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}

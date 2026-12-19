@@ -8,6 +8,7 @@ struct SetupView: View {
     @State private var step = 0
     @State private var permissionIndex = 0
     @State private var permissionNote = ""
+    @AppStorage(GlassStyle.storageKey) private var glassStyleRaw: String = GlassStyle.defaultRawValue
     var onDone: () -> Void
 
     private let permissionSteps: [SetupPermission] = [
@@ -31,11 +32,17 @@ struct SetupView: View {
                 Button("Get Started") { step = 1 }
                     .buttonStyle(SetupPrimaryButtonStyle())
             case 1:
-                Text("Three looks").font(.title2.bold())
+                Text("Two looks").font(.title2.bold())
                 Picker("Appearance", selection: $settings.data.appearance) {
                     ForEach(AppearanceKind.notchChoices) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if settings.data.appearance == .liquidGlass {
+                    Picker("Glass style", selection: $glassStyleRaw) {
+                        ForEach(GlassStyle.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                }
                 PlayerCard(model: model, style: .menu)
                 next("Continue")
             case 2:

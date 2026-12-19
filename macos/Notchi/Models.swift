@@ -50,7 +50,7 @@ enum AppearanceKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Primary notch chrome choices (Liquid Glass / Matte Black).
+    /// Primary notch chrome choices (Clear iOS Liquid Glass / Matte Black).
     static var notchChoices: [AppearanceKind] { [.liquidGlass, .matteBlack] }
 
     var usesLiquidGlass: Bool {
