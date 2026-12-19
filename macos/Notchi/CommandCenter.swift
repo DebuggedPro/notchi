@@ -155,7 +155,7 @@ final class TopCPUAppsMonitor {
 
             ranked = ranked.filter(AppNoiseFilter.shouldDisplay)
             ranked = StableEnergyRanker.sort(apps: ranked, previousOrder: priorOrder)
-            let top = Array(ranked.prefix(8))
+            let top = Array(ranked.prefix(20))
             let nextOrder = top.map(\.familyKey)
             // Drop smoothed keys that vanished so memory stays bounded.
             let liveKeys = Set(families.keys)

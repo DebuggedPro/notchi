@@ -5,8 +5,28 @@ import NotchCore
 enum BuildInfo {
     static let version = "1.0.0"
     static let build = "1"
-    static let featureTarget = "Notchi 1.0 · Active Conversations v0.1.12"
+    static let featureTarget = "Notchi 1.0 · CPU Icon Ring Grid v0.1.14"
     static let unofficial = "Notchi for macOS and iOS."
+}
+
+/// How a per-app window / browser profile was discovered for the CPU inspector.
+enum WindowProfileSource: String, Equatable {
+    case browserScript
+    case axWindow
+}
+
+/// One open window or browser profile that can be focused / closed independently.
+struct AppWindowProfile: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let profileName: String?
+    let tabCount: Int?
+    let pid: pid_t
+    let windowIndex: Int
+    let browserAppName: String?
+    let source: WindowProfileSource
+    /// Exact AX title used for raise / close matching when `source == .axWindow`.
+    let windowTitleMatch: String?
 }
 
 /// Where an active conversation / focus target was discovered.
@@ -372,6 +392,17 @@ enum AppCategory: String, Equatable, Hashable, CaseIterable, Identifiable {
         }
     }
 
+    /// Ultra-compact legend label (never truncates beside memory chips).
+    var legendTitle: String {
+        switch self {
+        case .aiAssistants: return "AI"
+        case .devTools: return "Dev"
+        case .browsers: return "Web"
+        case .mediaComms: return "Media"
+        case .systemOther: return "Other"
+        }
+    }
+
     static func classify(name: String, bundleIdentifier: String?) -> AppCategory {
         let haystack = [name, bundleIdentifier ?? ""].joined(separator: " ").lowercased()
         let aiNeedles = [
@@ -608,6 +639,18 @@ enum EnergyMetrics {
         return String(format: "%.0f MB", max(0, mb.rounded()))
     }
 
+    /// Compact chips for dense legend / icon grid (`207M`, `1.1G`).
+    static func formatMemoryCompact(_ mb: Double) -> String {
+        if mb >= 1024 {
+            let g = mb / 1024
+            if g >= 10 {
+                return String(format: "%.0fG", g)
+            }
+            return String(format: "%.1fG", g)
+        }
+        return String(format: "%.0fM", max(0, mb.rounded()))
+    }
+
     static func formatCPU(_ percent: Double) -> String {
         if percent < 0.1 { return "0% CPU" }
         if percent < 1 { return String(format: "%.1f%% CPU", percent) }
@@ -778,6 +821,37 @@ struct TopCPUApp: Identifiable, Equatable {
     /// Share weight for proportional bars — never collapses to empty when RAM is held.
     var consumptionShareWeight: Double {
         max(smoothedEnergyImpact, energyImpactScore, memoryMB / 200.0, 0.05)
+    }
+
+    /// Concise micro-label for the 20-app icon ring (`Chrome`, `Cursor`, `Grok`).
+    var shortDisplayName: String {
+        let lower = name.lowercased()
+        if lower.contains("google chrome") || lower == "chrome" { return "Chrome" }
+        if lower.contains("brave") { return "Brave" }
+        if lower.contains("microsoft edge") || lower == "edge" { return "Edge" }
+        if lower == "arc" { return "Arc" }
+        if lower.contains("safari") { return "Safari" }
+        if lower.contains("visual studio code") || lower == "code" { return "VS Code" }
+        if lower.contains("cursor") { return "Cursor" }
+        if lower.contains("grok") { return "Grok" }
+        if lower.contains("chatgpt") { return "ChatGPT" }
+        if lower.contains("claude") { return "Claude" }
+        if lower.contains("messages") { return "Messages" }
+        if lower.contains("terminal") { return "Terminal" }
+        if lower.contains("iterm") { return "iTerm" }
+        if name.count <= 10 { return name }
+        return String(name.prefix(9))
+    }
+
+    /// Whether this app typically exposes multi-window / multi-profile controls.
+    var supportsWindowProfiles: Bool {
+        let haystack = [name, bundleIdentifier ?? ""].joined(separator: " ").lowercased()
+        let needles = [
+            "chrome", "brave", "edge", "arc", "safari", "firefox",
+            "cursor", "code", "visual studio", "terminal", "iterm", "warp",
+            "grok", "chatgpt", "claude", "xcode", "slack", "discord"
+        ]
+        return needles.contains(where: { haystack.contains($0) })
     }
 }
 

@@ -223,10 +223,10 @@ private enum NotchPalette {
     static func category(_ category: AppCategory) -> Color {
         switch category {
         case .aiAssistants: return purple
-        case .devTools: return cyan
-        case .browsers: return blue
+        case .devTools: return green // emerald for Dev
+        case .browsers: return cyan
         case .mediaComms: return pink
-        case .systemOther: return Color.white.opacity(0.55)
+        case .systemOther: return Color(red: 0.78, green: 0.72, blue: 0.55) // soft amber/silver
         }
     }
 
@@ -590,17 +590,7 @@ struct NotchTodayTab: View {
             .frame(height: 10)
             .padding(.vertical, 2)
 
-            HStack(spacing: 8) {
-                ForEach(groups.prefix(4)) { group in
-                    HStack(spacing: 4) {
-                        Circle().fill(NotchPalette.category(group.category)).frame(width: 5, height: 5)
-                        Text("\(group.category.shortTitle) \(group.memoryLabel)")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                    }
-                }
-            }
+            GroupedConsumptionLegend(groups: groups, compact: true)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -608,13 +598,53 @@ struct NotchTodayTab: View {
     }
 }
 
+/// Non-truncating category memory chips for the grouped consumption bar.
+struct GroupedConsumptionLegend: View {
+    var groups: [AppCategoryGroup]
+    var compact: Bool = false
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: compact ? 68 : 76), spacing: 6, alignment: .leading)],
+            alignment: .leading,
+            spacing: 4
+        ) {
+            ForEach(groups) { group in
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(NotchPalette.category(group.category))
+                        .frame(width: compact ? 5 : 6, height: compact ? 5 : 6)
+                    Text("\(group.category.legendTitle) \(EnergyMetrics.formatMemoryCompact(group.memoryMB))")
+                        .font(.system(size: compact ? 9.5 : 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .fixedSize(horizontal: true, vertical: false)
+                    if group.energyTier != .low {
+                        Circle()
+                            .fill(NotchPalette.energy(group.energyTier))
+                            .frame(width: 4, height: 4)
+                            .help(group.energyTier.fullTitle)
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+    }
+}
+
 // MARK: - Activity / CPU
 
 struct NotchActivityTab: View {
     @ObservedObject var model: AppModel
-    @State private var scope: AppUsageScope = .live
     @State private var selectedHaloID: String?
     @State private var expandedRowID: String?
+    @State private var hoveredCPUAppKey: String?
+
+    private var scope: Binding<AppUsageScope> {
+        Binding(
+            get: { model.activityScope },
+            set: { model.activityScope = $0 }
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -624,22 +654,25 @@ struct NotchActivityTab: View {
                 Text(String(format: "%.0f%% · Mem %.0f%%", model.cpu, model.memoryPressurePercent))
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.7))
-                NotchScopePill(scopes: [.live, .day24h, .week7d], selection: $scope)
+                NotchScopePill(scopes: [.live, .day24h, .week7d], selection: scope)
             }
 
-            let haloRows = haloRowsForScope
-            if !haloRows.isEmpty {
-                NotchIconHaloDock(
-                    rows: haloRows,
-                    badgeMode: scope == .live ? .memory : .duration,
-                    selectedID: $selectedHaloID
-                )
-                if let selected = haloRows.first(where: { $0.id == selectedHaloID }) {
-                    NotchUsageDetailPill(row: selected)
+            // Live uses the dense icon-ring grid instead of the halo dock.
+            if model.activityScope != .live {
+                let haloRows = haloRowsForScope
+                if !haloRows.isEmpty {
+                    NotchIconHaloDock(
+                        rows: haloRows,
+                        badgeMode: .duration,
+                        selectedID: $selectedHaloID
+                    )
+                    if let selected = haloRows.first(where: { $0.id == selectedHaloID }) {
+                        NotchUsageDetailPill(row: selected)
+                    }
                 }
             }
 
-            switch scope {
+            switch model.activityScope {
             case .live:
                 liveBody
             case .day24h:
@@ -650,10 +683,15 @@ struct NotchActivityTab: View {
 
             NotchOSTipFooter(tip: model.osOptimizationTip)
         }
+        .onChange(of: model.activityScope) { _, newScope in
+            if newScope != .live {
+                model.selectCPUApp(nil)
+            }
+        }
     }
 
     private var haloRowsForScope: [AppUsageSummaryRow] {
-        switch scope {
+        switch model.activityScope {
         case .live: return model.appUsageLive.rows
         case .day24h: return model.appUsage24h.rows
         case .week7d: return model.appUsage7d.rows
@@ -664,7 +702,7 @@ struct NotchActivityTab: View {
 
     private var liveBody: some View {
         let groups = model.appCategoryGroups
-        let apps = model.displayedTopCPUApps(limit: 5)
+        let apps = model.displayedTopCPUApps(limit: 20)
         let totalWeight = max(
             max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01),
             max(model.topCPUApps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
@@ -678,13 +716,150 @@ struct NotchActivityTab: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             } else {
-                VStack(spacing: 3) {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(minimum: 64, maximum: 88), spacing: 4), count: 5),
+                    spacing: 6
+                ) {
                     ForEach(apps) { app in
-                        compactCPURow(app, totalWeight: totalWeight)
+                        cpuIconRingCell(app, totalWeight: totalWeight)
                     }
+                }
+
+                if let selected = model.selectedCPUApp() {
+                    CPUAppInspectorDrawer(model: model, app: selected)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .top)),
+                            removal: .opacity
+                        ))
                 }
             }
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: model.selectedCPUAppKey)
+    }
+
+    private func cpuIconRingCell(_ app: TopCPUApp, totalWeight: Double) -> some View {
+        let share = min(1, app.consumptionShareWeight / max(totalWeight, 0.01))
+        let clampedShare = max(0.08, share)
+        let uptime = model.appUsageLive.rows.first(where: {
+            $0.bundleIdentifier == app.bundleIdentifier || $0.name == app.name
+        })?.sessionUptimeSeconds ?? 0
+        let key = app.actionKey
+        let actionState = model.appActionState(for: key)
+        let selected = model.selectedCPUAppKey == key
+        let hovering = hoveredCPUAppKey == key
+        let metricLine: String = {
+            let mem = EnergyMetrics.formatMemoryCompact(app.memoryMB)
+            if uptime > 30 {
+                return "\(mem) · \(AppUsageFormat.duration(uptime))"
+            }
+            return mem
+        }()
+
+        return Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                model.selectCPUApp(app)
+            }
+        } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.white.opacity(0.12), lineWidth: 3.5)
+                        .frame(width: 44, height: 44)
+                    Circle()
+                        .trim(from: 0, to: clampedShare)
+                        .stroke(
+                            NotchPalette.category(app.category),
+                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 44, height: 44)
+                    NotchAppIcon(
+                        bundleIdentifier: app.bundleIdentifier,
+                        pid: app.primaryPID,
+                        name: app.name,
+                        size: 30
+                    )
+                    if let actionState {
+                        cpuRingActionOverlay(actionState)
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .overlay {
+                    if selected {
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(0.85),
+                                        Color.white.opacity(0.25),
+                                        Color.white.opacity(0.7)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.6
+                            )
+                            .frame(width: 50, height: 50)
+                            .shadow(color: Color.white.opacity(0.35), radius: 6, y: 0)
+                    } else if hovering {
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.45), lineWidth: 1.2)
+                            .frame(width: 50, height: 50)
+                            .shadow(color: NotchPalette.category(app.category).opacity(0.45), radius: 7, y: 0)
+                    }
+                }
+
+                Text(app.shortDisplayName)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(metricLine)
+                    .font(.system(size: 8.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.48))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(minWidth: 68, maxWidth: 76, minHeight: 68)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NotchPressButtonStyle())
+        .onHover { inside in
+            hoveredCPUAppKey = inside ? key : (hoveredCPUAppKey == key ? nil : hoveredCPUAppKey)
+        }
+        .notchPointingHand()
+        .help("\(app.name) · \(EnergyMetrics.formatMemory(app.memoryMB)) · \(app.energyTier.fullTitle)")
+        .animation(.easeOut(duration: 0.16), value: actionState)
+        .animation(.easeOut(duration: 0.14), value: hovering)
+    }
+
+    @ViewBuilder
+    private func cpuRingActionOverlay(_ state: AppRowActionState) -> some View {
+        switch state {
+        case .closing:
+            spinningRing(color: Color(red: 0.95, green: 0.38, blue: 0.42))
+        case .switching:
+            spinningRing(color: NotchPalette.cyan)
+        case .closed:
+            Circle()
+                .strokeBorder(NotchPalette.green.opacity(0.85), lineWidth: 2.2)
+                .frame(width: 44, height: 44)
+                .allowsHitTesting(false)
+        case .needsAttention, .none:
+            EmptyView()
+        }
+    }
+
+    private func spinningRing(color: Color) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                .rotationEffect(.degrees((t.truncatingRemainder(dividingBy: 1.0) / 1.0) * 360))
+                .frame(width: 44, height: 44)
+        }
+        .allowsHitTesting(false)
     }
 
     // MARK: 24h
@@ -849,136 +1024,10 @@ struct NotchActivityTab: View {
             .frame(height: 12)
             .padding(.vertical, 1)
 
-            HStack(spacing: 8) {
-                ForEach(groups.prefix(4)) { group in
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(NotchPalette.category(group.category))
-                            .frame(width: 6, height: 6)
-                        Text("\(group.category.shortTitle) \(group.memoryLabel)")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
-                        NotchEnergyPill(tier: group.energyTier)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
+            GroupedConsumptionLegend(groups: groups)
         }
         .padding(10)
         .frostedGlassCard(radius: 12)
-    }
-
-    private func compactCPURow(_ app: TopCPUApp, totalWeight: Double) -> some View {
-        let share = CGFloat(min(1, app.consumptionShareWeight / max(totalWeight, 0.01)))
-        let uptime = model.appUsageLive.rows.first(where: {
-            $0.bundleIdentifier == app.bundleIdentifier || $0.name == app.name
-        })?.sessionUptimeSeconds ?? 0
-        let key = app.actionKey
-        let actionState = model.appActionState(for: key)
-        let rowLocked = actionState?.locksRow == true
-        return HStack(spacing: 8) {
-            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 16)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(app.name)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                if uptime > 30 {
-                    Text(AppUsageFormat.duration(uptime))
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-            }
-            .frame(minWidth: 64, maxWidth: 100, alignment: .leading)
-
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
-                    Capsule()
-                        .fill(NotchPalette.category(app.category).opacity(0.85))
-                        .frame(width: max(4, proxy.size.width * share))
-                }
-            }
-            .frame(height: 6)
-
-            Text(EnergyMetrics.formatMemory(app.memoryMB))
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
-                .frame(width: 48, alignment: .trailing)
-
-            NotchEnergyPill(
-                tier: app.energyTier,
-                label: app.cpuPercent > 0.5
-                    ? String(format: app.cpuPercent < 10 ? "%.1f%%" : "%.0f%%", app.cpuPercent)
-                    : app.energyTier.title
-            )
-
-            cpuRowActions(app: app, key: key, state: actionState)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(rowLocked ? 0.07 : 0.04))
-        )
-        .overlay(alignment: .bottom) {
-            if case .closing(let progress, _) = actionState {
-                GeometryReader { proxy in
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: InteractiveActionTone.danger.rimColors,
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(4, proxy.size.width * CGFloat(min(1, progress))), height: 2)
-                }
-                .frame(height: 2)
-                .padding(.horizontal, 8)
-            }
-        }
-        .opacity(rowLocked ? 0.92 : 1)
-        .animation(.easeOut(duration: 0.18), value: actionState)
-    }
-
-    @ViewBuilder
-    private func cpuRowActions(app: TopCPUApp, key: String, state: AppRowActionState?) -> some View {
-        switch state {
-        case .switching:
-            AppRowProgressPill(label: "Opening…", progress: nil, tone: .focus)
-        case .closing(_, let stepLabel):
-            AppRowProgressPill(label: stepLabel, progress: nil, tone: .danger)
-        case .closed:
-            AppRowProgressPill(label: "Closed ✓", progress: 1, tone: .success)
-        case .needsAttention(let message):
-            Text(message)
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.orange.opacity(0.9))
-                .lineLimit(1)
-                .frame(minWidth: 72, alignment: .trailing)
-        case .none:
-            HStack(spacing: 4) {
-                InteractiveActionPill(title: "Switch", tone: .focus) {
-                    model.switchToApp(
-                        key: key,
-                        bundleIdentifier: app.bundleIdentifier,
-                        pid: app.primaryPID,
-                        name: app.name
-                    )
-                }
-                InteractiveActionPill(title: "Quit", tone: .danger) {
-                    model.quitApp(
-                        key: key,
-                        bundleIdentifier: app.bundleIdentifier,
-                        pid: app.primaryPID,
-                        name: app.name,
-                        isGUI: app.isGUI
-                    )
-                }
-            }
-        }
     }
 
     private func usageRow(_ row: AppUsageSummaryRow, maxSeconds: Double, showDailyAvg: Bool) -> some View {
@@ -1072,6 +1121,223 @@ struct NotchActivityTab: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - CPU App Inspector (inline Clear Glass drawer)
+
+struct CPUAppInspectorDrawer: View {
+    @ObservedObject var model: AppModel
+    var app: TopCPUApp
+    @AppStorage(ActiveConversationsMonitor.browserTabsDefaultsKey) private var browserTabsEnabled = false
+
+    var body: some View {
+        let uptime = model.appUsageLive.rows.first(where: {
+            $0.bundleIdentifier == app.bundleIdentifier || $0.name == app.name
+        })?.sessionUptimeSeconds ?? 0
+        let key = app.actionKey
+        let actionState = model.appActionState(for: key)
+        let isBrowser = AppWindowProfileService.matchedBrowser(
+            name: app.name,
+            bundleIdentifier: app.bundleIdentifier
+        ) != nil
+        let needsEnable = app.supportsWindowProfiles
+            && model.inspectorWindowProfiles.isEmpty
+            && !model.inspectorProfilesLoading
+            && (!model.accessibilityGranted || (isBrowser && !browserTabsEnabled))
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                NotchAppIcon(
+                    bundleIdentifier: app.bundleIdentifier,
+                    pid: app.primaryPID,
+                    name: app.name,
+                    size: 26
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(app.name)
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(headerMetric(uptime: uptime))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                        model.selectCPUApp(nil)
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.white.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .notchPointingHand()
+                .help("Close inspector")
+            }
+
+            inspectorPrimaryActions(key: key, state: actionState)
+
+            if model.inspectorProfilesLoading && model.inspectorWindowProfiles.isEmpty {
+                Text("Scanning windows…")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.45))
+            } else if !model.inspectorWindowProfiles.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    NotchSectionLabel(text: isBrowser ? "Profiles & Windows" : "Open Windows")
+                    ForEach(model.inspectorWindowProfiles.prefix(8)) { profile in
+                        windowProfileRow(profile)
+                    }
+                }
+            } else if needsEnable {
+                enableControlsPill(isBrowser: isBrowser)
+            }
+        }
+        .padding(10)
+        .frostedGlassCard(radius: 12)
+        .onChange(of: browserTabsEnabled) { _, enabled in
+            model.setBrowserTabsEnabled(enabled)
+            model.refreshInspectorProfiles(for: app)
+        }
+        .onAppear {
+            if model.inspectorWindowProfiles.isEmpty {
+                model.refreshInspectorProfiles(for: app)
+            }
+        }
+    }
+
+    private func headerMetric(uptime: Double) -> String {
+        var parts: [String] = [EnergyMetrics.formatMemory(app.memoryMB)]
+        if uptime > 30 {
+            parts.append("\(AppUsageFormat.duration(uptime)) today")
+        }
+        parts.append("\(app.energyTier.fullTitle) Energy")
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func inspectorPrimaryActions(key: String, state: AppRowActionState?) -> some View {
+        switch state {
+        case .switching:
+            AppRowProgressPill(label: "Opening…", progress: nil, tone: .focus)
+        case .closing(let progress, let stepLabel):
+            VStack(alignment: .leading, spacing: 4) {
+                AppRowProgressPill(label: stepLabel, progress: progress, tone: .danger)
+            }
+        case .closed:
+            AppRowProgressPill(label: "Closed ✓", progress: 1, tone: .success)
+        case .needsAttention(let message):
+            Text(message)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.orange.opacity(0.9))
+        case .none:
+            HStack(spacing: 6) {
+                InteractiveActionPill(title: "Switch", tone: .focus, compact: false) {
+                    model.switchToApp(
+                        key: key,
+                        bundleIdentifier: app.bundleIdentifier,
+                        pid: app.primaryPID,
+                        name: app.name
+                    )
+                }
+                InteractiveActionPill(title: "Quit App", tone: .danger, compact: false) {
+                    model.quitApp(
+                        key: key,
+                        bundleIdentifier: app.bundleIdentifier,
+                        pid: app.primaryPID,
+                        name: app.name,
+                        isGUI: app.isGUI
+                    )
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func windowProfileRow(_ profile: AppWindowProfile) -> some View {
+        let state = model.windowActionState(for: profile.id)
+        let closeLabel = profile.profileName != nil ? "Close Profile" : "Close Window"
+        return HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(profile.title)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                if let tabs = profile.tabCount {
+                    Text("\(tabs) tab\(tabs == 1 ? "" : "s")")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            Spacer(minLength: 4)
+            if let state {
+                windowProfileStatus(state)
+            } else {
+                InteractiveActionPill(title: "Focus", tone: .focus) {
+                    model.focusWindowProfile(profile)
+                }
+                InteractiveActionPill(title: closeLabel, tone: .danger) {
+                    model.closeWindowProfile(profile)
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(0.05))
+        )
+    }
+
+    @ViewBuilder
+    private func windowProfileStatus(_ state: AppRowActionState) -> some View {
+        switch state {
+        case .switching:
+            AppRowProgressPill(label: "Focusing…", progress: nil, tone: .focus)
+        case .closing(_, let stepLabel):
+            AppRowProgressPill(label: stepLabel, progress: nil, tone: .danger)
+        case .closed:
+            AppRowProgressPill(label: "Closed ✓", progress: 1, tone: .success)
+        case .needsAttention(let message):
+            Text(message)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.orange.opacity(0.9))
+                .lineLimit(1)
+        }
+    }
+
+    private func enableControlsPill(isBrowser: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "macwindow.on.rectangle")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(NotchPalette.cyan)
+            Text("Enable Window/Profile Controls")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if !model.accessibilityGranted {
+                InteractiveActionPill(title: "Accessibility", tone: .accent) {
+                    model.requestWindowTitlesAccess()
+                    model.refreshInspectorProfiles(for: app)
+                }
+            }
+            if isBrowser && !browserTabsEnabled {
+                InteractiveActionPill(title: "Browser Tabs", tone: .accent) {
+                    browserTabsEnabled = true
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(
+            Capsule().fill(Color.white.opacity(0.07))
+        )
     }
 }
 
