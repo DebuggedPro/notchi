@@ -2,71 +2,99 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
+import Link from "next/link";
+import { CloudLeft, CloudRight } from "@/components/Clouds";
 import NotchDemo from "@/components/NotchDemo";
 import CornerGesturesDemo from "@/components/CornerGesturesDemo";
 import PortalDemo from "@/components/PortalDemo";
-import { NotchScreenshotPair, SettingsScreenshot } from "@/components/ScreenshotFrame";
+
+function AppleIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} width="14" height="17" viewBox="0 0 14 17" fill="currentColor">
+      <path d="M13.5 12.566c-.324.75-.714 1.44-1.172 2.072-.625.864-1.136 1.462-1.53 1.794-.612.546-1.268.826-1.97.842-.504 0-1.112-.143-1.82-.432-.71-.288-1.362-.431-1.958-.431-.625 0-1.295.143-2.012.431-.718.29-1.296.44-1.737.455-.673.028-1.344-.26-2.013-.866-.427-.363-.96-.986-1.6-1.869-.686-.943-1.25-2.036-1.692-3.282C.666 9.887.5 8.57.5 7.293c0-1.47.318-2.738.953-3.8.5-.853 1.165-1.526 1.998-2.02.833-.494 1.733-.746 2.702-.762.535 0 1.236.166 2.108.49.869.327 1.427.493 1.67.493.182 0 .8-.194 1.848-.58.99-.358 1.826-.507 2.513-.448 1.857.15 3.252.882 4.18 2.2-1.66 1.007-2.482 2.416-2.466 4.223.015 1.407.525 2.579 1.527 3.51.455.432.962.766 1.527 1.002-.122.356-.252.697-.39 1.024zM10.372.166c0 1.103-.403 2.133-1.206 3.085-.969 1.132-2.14 1.786-3.412 1.683a3.432 3.432 0 01-.026-.418c0-1.059.461-2.192 1.28-3.118.408-.47.928-.86 1.56-1.17.63-.307 1.226-.476 1.788-.507.016.148.016.297.016.445z" />
+    </svg>
+  );
+}
 
 export default function FeaturesPage() {
   return (
     <div className="relative">
-      {/* Hero */}
-      <section className="bg-gradient-sky pt-24 pb-16">
-        <div className="max-w-6xl mx-auto px-6">
+      {/* Hero Section - Sky to Peach */}
+      <section className="relative isolate overflow-hidden pt-[72px] bg-hero-gradient-short">
+        <CloudLeft />
+        <CloudRight />
+
+        <div className="section-container relative z-10 pt-16 pb-24">
           <motion.div
-            className="text-center max-w-2xl mx-auto"
-            initial={{ opacity: 0, y: 20 }}
+            className="text-center max-w-3xl mx-auto"
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
           >
-            <h1 className="text-display text-4xl md:text-5xl text-[var(--color-text-primary)] mb-4">
-              Features
+            <div className="badge-frosted mb-8 inline-flex">
+              <span className="text-lg">✨</span>
+              <span>Features</span>
+            </div>
+
+            <h1 className="text-hero mb-6">
+              Everything Notchi<br />
+              does, in one place.
             </h1>
-            <p className="text-body text-lg">
-              Everything Notchi does for your Mac.
+
+            <p className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10">
+              Media controls, corner gestures, iPhone transfer, and more. All by voice.
             </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link href="/#download" className="btn-blue">
+                <AppleIcon className="w-4 h-5" />
+                Download Notchi
+              </Link>
+              <Link href="/docs" className="btn-white">
+                See documentation
+              </Link>
+            </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Feature 1: Notch Dashboard */}
-      <section className="py-24 bg-[var(--color-bg-primary)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row items-center gap-12 mb-16">
+      {/* Feature 01: Notch Dashboard */}
+      <section className="py-24 bg-white">
+        <div className="section-container">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
             <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: -20 }}
+              initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
-              <span className="feature-number mb-4 inline-flex">01</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
-                Notch Bar & Dashboard
+              <span className="text-sm text-[#86868B] mb-2 block">01</span>
+              <h2 className="text-section-title mb-6">
+                Notch Dashboard
               </h2>
               <p className="text-body mb-6">
                 The notch bar joins flush with your MacBook&apos;s camera cutout, showing the current app and battery. Hover or click to expand into a full dashboard.
               </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
+              <ul className="space-y-3 text-[#6E6E73]">
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Media controls with artwork, scrubber, and waveform</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Quick timers: +1m, +5m, +15m with haptic feedback</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Battery, Weather, Focus status at a glance</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Live activities: music, AirPods, Portal, coding assistants</span>
                 </li>
               </ul>
             </motion.div>
             <motion.div
-              className="flex-1 w-full"
-              initial={{ opacity: 0, x: 20 }}
+              initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
@@ -74,110 +102,147 @@ export default function FeaturesPage() {
             </motion.div>
           </div>
 
-          {/* Real Screenshots of Notch */}
-          <NotchScreenshotPair
-            collapsedSrc="/screenshots/notchi-notch-collapsed.png"
-            expandedSrc="/screenshots/notchi-notch-expanded.png"
-            className="mt-8"
-          />
+          {/* Real Screenshots */}
+          <div className="grid md:grid-cols-2 gap-8 mt-16">
+            <motion.div
+              className="bg-[#1A1A1A] rounded-3xl p-8"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+            >
+              <Image
+                src="/screenshots/notchi-notch-collapsed.png"
+                alt="Collapsed notch"
+                width={500}
+                height={80}
+                className="w-full h-auto rounded-xl"
+              />
+              <p className="text-white/60 text-sm mt-4 text-center">Collapsed — blends with your notch</p>
+            </motion.div>
+            <motion.div
+              className="bg-[#1A1A1A] rounded-3xl p-8"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+            >
+              <Image
+                src="/screenshots/notchi-notch-expanded.png"
+                alt="Expanded notch"
+                width={500}
+                height={200}
+                className="w-full h-auto rounded-xl"
+              />
+              <p className="text-white/60 text-sm mt-4 text-center">Expanded — full dashboard</p>
+            </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* Feature 2: Corner Gestures */}
-      <section className="py-24 bg-[var(--color-bg-warm)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row-reverse items-center gap-12 mb-16">
+      {/* Feature 02: Corner Gestures */}
+      <section className="py-24 bg-[#F8F8FA]">
+        <div className="section-container">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
             <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <span className="feature-number mb-4 inline-flex">02</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
-                Corner Gestures
-              </h2>
-              <p className="text-body mb-6">
-                Close tabs, windows, and apps with a simple gesture. Move your pointer to any screen corner and trigger an action.
-              </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Two-finger trackpad swipe or scroll wheel</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Middle-click or Option + left-click</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Safe quitting that respects unsaved changes</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Customizable action per corner</span>
-                </li>
-              </ul>
-            </motion.div>
-            <motion.div
-              className="flex-1 w-full"
-              initial={{ opacity: 0, x: -20 }}
+              className="order-2 lg:order-1"
+              initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
               <CornerGesturesDemo />
             </motion.div>
-          </div>
-
-          {/* Real Gestures Settings Screenshot */}
-          <SettingsScreenshot
-            src="/screenshots/notchi-settings-gestures.png"
-            alt="Notchi Corner Gestures settings"
-            title="Gestures Settings"
-            description="Configure trigger methods, corner zone size, and choose custom actions for each corner."
-          />
-        </div>
-      </section>
-
-      {/* Feature 3: Portal */}
-      <section className="py-24 bg-[var(--color-bg-primary)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row items-center gap-12">
             <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: -20 }}
+              className="order-1 lg:order-2"
+              initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
-              <span className="feature-number mb-4 inline-flex">03</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
+              <span className="text-sm text-[#86868B] mb-2 block">02</span>
+              <h2 className="text-section-title mb-6">
+                Corner Gestures
+              </h2>
+              <p className="text-body mb-6">
+                Close tabs, windows, and apps with a simple gesture. Move your pointer to any corner and trigger an action.
+              </p>
+              <ul className="space-y-3 text-[#6E6E73]">
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Two-finger trackpad swipe or scroll wheel</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Middle-click or Option + left-click</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Safe quitting that respects unsaved changes</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Customizable action per corner</span>
+                </li>
+              </ul>
+            </motion.div>
+          </div>
+
+          {/* Gestures Settings Screenshot */}
+          <motion.div
+            className="mt-16 max-w-3xl mx-auto"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+              <Image
+                src="/screenshots/notchi-settings-gestures.png"
+                alt="Gestures settings"
+                width={800}
+                height={500}
+                className="w-full h-auto"
+              />
+            </div>
+            <p className="text-[#86868B] text-sm mt-4 text-center">Configure gestures in Settings</p>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Feature 03: Notchi Portal */}
+      <section className="py-24 bg-white">
+        <div className="section-container">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            <motion.div
+              initial={{ opacity: 0, x: -30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <span className="text-sm text-[#86868B] mb-2 block">03</span>
+              <h2 className="text-section-title mb-6">
                 Notchi Portal
               </h2>
               <p className="text-body mb-6">
                 Direct local transfer between your iPhone and Mac. Photos, videos, and files over Wi-Fi or peer-to-peer. Nothing uploaded to any cloud.
               </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
+              <ul className="space-y-3 text-[#6E6E73]">
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Bonjour discovery over local network</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>QR code pairing (notchi://pair)</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>SHA-256 duplicate prevention</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
+                  <span className="text-[#3B82F6] mt-1">•</span>
                   <span>Optional clipboard sharing</span>
                 </li>
               </ul>
             </motion.div>
             <motion.div
-              className="flex-1 w-full max-w-lg"
-              initial={{ opacity: 0, x: 20 }}
+              initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
@@ -187,185 +252,72 @@ export default function FeaturesPage() {
         </div>
       </section>
 
-      {/* Feature 4: Media & EQ */}
-      <section className="py-24 bg-[var(--color-bg-secondary)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row-reverse items-center gap-12">
+      {/* Feature 04: Media & EQ */}
+      <section className="py-24 bg-[#F8F8FA]">
+        <div className="section-container">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
             <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: 20 }}
+              className="order-2 lg:order-1"
+              initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
-              <span className="feature-number mb-4 inline-flex">04</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
-                Media, Lyrics & Equalizer
-              </h2>
-              <p className="text-body mb-6">
-                Full Now Playing from Apple Music and Spotify. Synced lyrics with syllable timing. Per-app 5-band equalizer with saved curves.
-              </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Automatic music source selection</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Player card with artwork, scrubber, waveform</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>5 bands: 60Hz, 230Hz, 910Hz, 4kHz, 14kHz</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Motion artwork with Ken Burns effects</span>
-                </li>
-              </ul>
-            </motion.div>
-            <motion.div
-              className="flex-1 w-full"
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <SettingsScreenshot
-                src="/screenshots/notchi-settings-media.png"
-                alt="Notchi Media settings"
-                title="Media Settings"
-                description="Choose music source, enable synced lyrics, and configure per-app equalizer curves."
-              />
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Feature 5: Lock Screen */}
-      <section className="py-24 bg-[var(--color-bg-warm)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row items-center gap-12">
-            <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <span className="feature-number mb-4 inline-flex">05</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
-                Lock Screen & Face Unlock
-              </h2>
-              <p className="text-body mb-6">
-                Custom glass lock screen overlay with clock, widgets, and full-screen album art. Multiple unlock methods for security and convenience.
-              </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Touch ID unlock</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>PBKDF2-SHA256 password in Keychain</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>On-device Face ID using Mac camera</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[var(--color-accent)] mt-1">•</span>
-                  <span>Face data stored locally only</span>
-                </li>
-              </ul>
-            </motion.div>
-            <motion.div
-              className="flex-1 w-full max-w-lg"
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <div className="card-elevated overflow-hidden">
-                <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-12 aspect-[4/3] flex flex-col items-center justify-center">
-                  <span className="text-7xl font-light text-white/90 mb-3">12:34</span>
-                  <span className="text-white/60">Saturday, December 19</span>
-                  <div className="mt-8 flex items-center gap-3 px-4 py-2 rounded-full bg-white/10">
-                    <span className="text-xl">🔒</span>
-                    <span className="text-white/70 text-sm">Touch ID, Password, or Face ID</span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Welcome Screen Section */}
-      <section className="py-24 bg-[var(--color-bg-primary)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row-reverse items-center gap-12">
-            <motion.div
-              className="flex-1 max-w-lg"
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <span className="feature-number mb-4 inline-flex">06</span>
-              <h2 className="text-display text-3xl text-[var(--color-text-primary)] mb-4">
-                Easy Onboarding
-              </h2>
-              <p className="text-body mb-6">
-                On first launch, a friendly welcome screen guides you through permissions and customization. Get started in seconds.
-              </p>
-              <ul className="space-y-3 text-[var(--color-text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <span className="text-green-500 mt-0.5">✓</span>
-                  <span>Grant Accessibility for corner gestures</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-green-500 mt-0.5">✓</span>
-                  <span>Choose your preferred appearance</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-green-500 mt-0.5">✓</span>
-                  <span>Configure notch behavior and triggers</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-green-500 mt-0.5">✓</span>
-                  <span>Pair iPhone with QR code for Portal</span>
-                </li>
-              </ul>
-            </motion.div>
-            <motion.div
-              className="flex-1 w-full max-w-sm"
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <div className="card-elevated overflow-hidden">
+              <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
                 <Image
-                  src="/screenshots/notchi-welcome.png"
-                  alt="Notchi welcome screen"
-                  width={400}
+                  src="/screenshots/notchi-settings-media.png"
+                  alt="Media settings"
+                  width={800}
                   height={500}
                   className="w-full h-auto"
                 />
               </div>
-              <p className="mt-3 text-center text-sm text-[var(--color-text-secondary)]">
-                Welcome screen on first launch
+            </motion.div>
+            <motion.div
+              className="order-1 lg:order-2"
+              initial={{ opacity: 0, x: 30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <span className="text-sm text-[#86868B] mb-2 block">04</span>
+              <h2 className="text-section-title mb-6">
+                Media & 5-Band EQ
+              </h2>
+              <p className="text-body mb-6">
+                Full Now Playing from Apple Music and Spotify. Synced lyrics with syllable timing. Per-app 5-band equalizer with saved curves.
               </p>
+              <ul className="space-y-3 text-[#6E6E73]">
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Automatic music source selection</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Player card with artwork, scrubber, waveform</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>5 bands: 60Hz, 230Hz, 910Hz, 4kHz, 14kHz</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="text-[#3B82F6] mt-1">•</span>
+                  <span>Motion artwork with Ken Burns effects</span>
+                </li>
+              </ul>
             </motion.div>
           </div>
         </div>
       </section>
 
       {/* More Features Grid */}
-      <section className="py-24 bg-[var(--color-bg-secondary)]">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="py-24 bg-white">
+        <div className="section-container">
           <motion.div
             className="text-center max-w-2xl mx-auto mb-16"
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-display text-3xl md:text-4xl text-[var(--color-text-primary)] mb-4">
+            <h2 className="text-section-title mb-4">
               And more
             </h2>
           </motion.div>
@@ -384,18 +336,45 @@ export default function FeaturesPage() {
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}
-                className="card p-6"
+                className="bg-[#F8F8FA] rounded-2xl p-6"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.05 }}
               >
                 <span className="text-2xl mb-3 block">{feature.icon}</span>
-                <h4 className="text-[var(--color-text-primary)] font-semibold mb-2">{feature.title}</h4>
-                <p className="text-[var(--color-text-secondary)] text-sm">{feature.desc}</p>
+                <h4 className="text-[#1D1D1F] font-semibold mb-2">{feature.title}</h4>
+                <p className="text-[#6E6E73] text-sm">{feature.desc}</p>
               </motion.div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="py-24 bg-[#F8F8FA]">
+        <div className="section-container text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <h2 className="text-section-title mb-6">
+              Ready to get started?
+            </h2>
+            <p className="text-body mb-8 max-w-lg mx-auto">
+              Download Notchi for free and transform your MacBook notch.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link href="/#download" className="btn-blue">
+                <AppleIcon className="w-4 h-5" />
+                Download Notchi
+              </Link>
+              <Link href="/docs" className="btn-white">
+                Read the docs
+              </Link>
+            </div>
+          </motion.div>
         </div>
       </section>
     </div>

@@ -3,7 +3,15 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { SettingsScreenshot } from "@/components/ScreenshotFrame";
+import { CloudLeft, CloudRight } from "@/components/Clouds";
+
+function AppleIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} width="14" height="17" viewBox="0 0 14 17" fill="currentColor">
+      <path d="M13.5 12.566c-.324.75-.714 1.44-1.172 2.072-.625.864-1.136 1.462-1.53 1.794-.612.546-1.268.826-1.97.842-.504 0-1.112-.143-1.82-.432-.71-.288-1.362-.431-1.958-.431-.625 0-1.295.143-2.012.431-.718.29-1.296.44-1.737.455-.673.028-1.344-.26-2.013-.866-.427-.363-.96-.986-1.6-1.869-.686-.943-1.25-2.036-1.692-3.282C.666 9.887.5 8.57.5 7.293c0-1.47.318-2.738.953-3.8.5-.853 1.165-1.526 1.998-2.02.833-.494 1.733-.746 2.702-.762.535 0 1.236.166 2.108.49.869.327 1.427.493 1.67.493.182 0 .8-.194 1.848-.58.99-.358 1.826-.507 2.513-.448 1.857.15 3.252.882 4.18 2.2-1.66 1.007-2.482 2.416-2.466 4.223.015 1.407.525 2.579 1.527 3.51.455.432.962.766 1.527 1.002-.122.356-.252.697-.39 1.024zM10.372.166c0 1.103-.403 2.133-1.206 3.085-.969 1.132-2.14 1.786-3.412 1.683a3.432 3.432 0 01-.026-.418c0-1.059.461-2.192 1.28-3.118.408-.47.928-.86 1.56-1.17.63-.307 1.226-.476 1.788-.507.016.148.016.297.016.445z" />
+    </svg>
+  );
+}
 
 const steps = [
   {
@@ -56,132 +64,124 @@ export default function HowItWorksPage() {
   return (
     <div className="relative">
       {/* Hero */}
-      <section className="bg-gradient-sky pt-24 pb-16">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="relative isolate overflow-hidden pt-[72px] bg-hero-gradient-short">
+        <CloudLeft />
+        <CloudRight />
+
+        <div className="section-container relative z-10 pt-16 pb-24">
           <motion.div
-            className="text-center max-w-2xl mx-auto"
-            initial={{ opacity: 0, y: 20 }}
+            className="text-center max-w-3xl mx-auto"
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
           >
-            <h1 className="text-display text-4xl md:text-5xl text-[var(--color-text-primary)] mb-4">
-              How it works
+            <div className="badge-frosted mb-8 inline-flex">
+              <span className="text-lg">🚀</span>
+              <span>How it works</span>
+            </div>
+
+            <h1 className="text-hero mb-6">
+              One download<br />to start.
             </h1>
-            <p className="text-body text-lg">
-              Get started with Notchi in four simple steps.
+
+            <p className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10">
+              Get started with Notchi in four simple steps. A habit by Friday.
             </p>
           </motion.div>
         </div>
       </section>
 
-      {/* Steps with Screenshots */}
-      <section className="py-24 bg-[var(--color-bg-primary)]">
-        <div className="max-w-5xl mx-auto px-6">
+      {/* Steps */}
+      <section className="py-24 bg-white">
+        <div className="section-container">
           {steps.map((step, index) => (
             <motion.div
               key={step.number}
-              className={`${index !== steps.length - 1 ? "mb-24" : ""}`}
+              className={`grid lg:grid-cols-2 gap-12 items-center ${index !== steps.length - 1 ? "mb-24" : ""}`}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.5 }}
             >
-              <div className="flex flex-col md:flex-row gap-8 mb-8">
-                {/* Number and icon */}
-                <div className="flex-shrink-0 flex md:flex-col items-center md:items-start gap-4">
-                  <span className="feature-number">{step.number}</span>
+              <div className={index % 2 === 1 ? "lg:order-2" : ""}>
+                <div className="flex items-center gap-4 mb-4">
+                  <span className="text-sm text-[#86868B]">{step.number}</span>
                   <span className="text-4xl">{step.icon}</span>
                 </div>
-
-                {/* Content */}
-                <div className="flex-1">
-                  <h2 className="text-display text-2xl text-[var(--color-text-primary)] mb-3">
-                    {step.title}
-                  </h2>
-                  <p className="text-body mb-4">
-                    {step.description}
-                  </p>
-                  <ul className="space-y-2">
-                    {step.details.map((detail, i) => (
-                      <li key={i} className="flex items-start gap-3 text-[var(--color-text-secondary)]">
-                        <svg className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        <span>{detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <h2 className="text-section-title mb-4">{step.title}</h2>
+                <p className="text-body mb-6">{step.description}</p>
+                <ul className="space-y-3">
+                  {step.details.map((detail, i) => (
+                    <li key={i} className="flex items-start gap-3 text-[#6E6E73]">
+                      <svg className="w-5 h-5 text-[#10B981] mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>{detail}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              {/* Step-specific screenshots */}
-              {step.number === "01" && (
-                <motion.div
-                  className="md:ml-20"
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                >
-                  <div className="card-elevated overflow-hidden max-w-sm">
+              <div className={index % 2 === 1 ? "lg:order-1" : ""}>
+                {step.number === "01" && (
+                  <div className="bg-white rounded-3xl shadow-xl overflow-hidden max-w-sm mx-auto">
                     <Image
                       src="/screenshots/notchi-welcome.png"
-                      alt="Notchi welcome screen"
+                      alt="Notchi welcome"
                       width={400}
                       height={500}
                       className="w-full h-auto"
                     />
                   </div>
-                  <p className="mt-3 text-sm text-[var(--color-text-secondary)]">
-                    Welcome screen guides you through setup
-                  </p>
-                </motion.div>
-              )}
-
-              {step.number === "02" && (
-                <motion.div
-                  className="md:ml-20"
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                >
-                  <SettingsScreenshot
-                    src="/screenshots/notchi-settings-gestures.png"
-                    alt="Notchi Gestures settings"
-                    title="Gestures Settings"
-                    description="Configure trigger methods, corner zone size, and choose custom actions."
-                  />
-                </motion.div>
-              )}
-
-              {step.number === "04" && (
-                <motion.div
-                  className="md:ml-20"
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                >
-                  <SettingsScreenshot
-                    src="/screenshots/notchi-settings-media.png"
-                    alt="Notchi Media settings"
-                    title="Media Settings"
-                    description="Choose music source, enable synced lyrics, and configure per-app EQ curves."
-                  />
-                </motion.div>
-              )}
+                )}
+                {step.number === "02" && (
+                  <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+                    <Image
+                      src="/screenshots/notchi-settings-gestures.png"
+                      alt="Gestures settings"
+                      width={600}
+                      height={400}
+                      className="w-full h-auto"
+                    />
+                  </div>
+                )}
+                {step.number === "03" && (
+                  <div className="bg-[#F8F8FA] rounded-3xl p-12 flex items-center justify-center">
+                    <div className="text-center">
+                      <div className="w-32 h-32 mx-auto mb-6 bg-white rounded-2xl shadow-lg flex items-center justify-center">
+                        <span className="text-6xl">📱</span>
+                      </div>
+                      <p className="text-[#6E6E73] text-sm">Scan QR to pair</p>
+                    </div>
+                  </div>
+                )}
+                {step.number === "04" && (
+                  <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+                    <Image
+                      src="/screenshots/notchi-settings-media.png"
+                      alt="Media settings"
+                      width={600}
+                      height={400}
+                      className="w-full h-auto"
+                    />
+                  </div>
+                )}
+              </div>
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* Visual Guide */}
-      <section className="py-24 bg-[var(--color-bg-secondary)]">
-        <div className="max-w-6xl mx-auto px-6">
+      {/* Visual Guide - Using Corner Gestures */}
+      <section className="py-24 bg-[#F8F8FA]">
+        <div className="section-container">
           <motion.div
             className="text-center max-w-2xl mx-auto mb-16"
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-display text-3xl md:text-4xl text-[var(--color-text-primary)] mb-4">
+            <h2 className="text-section-title mb-4">
               Using corner gestures
             </h2>
             <p className="text-body">
@@ -189,76 +189,49 @@ export default function HowItWorksPage() {
             </p>
           </motion.div>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            <motion.div
-              className="card p-6"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-            >
-              <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center mb-4">
-                <span className="text-xl">1️⃣</span>
-              </div>
-              <h3 className="text-[var(--color-text-primary)] font-semibold mb-2">Move to corner</h3>
-              <p className="text-[var(--color-text-secondary)] text-sm">
-                Move your pointer inside a screen corner. This by itself does not trigger anything.
-              </p>
-            </motion.div>
-
-            <motion.div
-              className="card p-6"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-            >
-              <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center mb-4">
-                <span className="text-xl">2️⃣</span>
-              </div>
-              <h3 className="text-[var(--color-text-primary)] font-semibold mb-2">Trigger gesture</h3>
-              <p className="text-[var(--color-text-secondary)] text-sm">
-                Two-finger swipe, scroll wheel, middle-click, or Option + left-click while in the corner.
-              </p>
-            </motion.div>
-
-            <motion.div
-              className="card p-6"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.2 }}
-            >
-              <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center mb-4">
-                <span className="text-xl">3️⃣</span>
-              </div>
-              <h3 className="text-[var(--color-text-primary)] font-semibold mb-2">Action runs</h3>
-              <p className="text-[var(--color-text-secondary)] text-sm">
-                The notch briefly shows which action was triggered. Safe quitting respects unsaved changes.
-              </p>
-            </motion.div>
+          <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+            {[
+              { num: "1️⃣", title: "Move to corner", desc: "Move your pointer inside a screen corner. This by itself does not trigger anything." },
+              { num: "2️⃣", title: "Trigger gesture", desc: "Two-finger swipe, scroll wheel, middle-click, or Option + left-click while in the corner." },
+              { num: "3️⃣", title: "Action runs", desc: "The notch briefly shows which action was triggered. Safe quitting respects unsaved changes." },
+            ].map((step, i) => (
+              <motion.div
+                key={step.title}
+                className="bg-white rounded-2xl p-6"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+              >
+                <span className="text-3xl mb-4 block">{step.num}</span>
+                <h3 className="text-[#1D1D1F] font-semibold mb-2">{step.title}</h3>
+                <p className="text-[#6E6E73] text-sm">{step.desc}</p>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* CTA */}
-      <section className="py-24 bg-[var(--color-bg-primary)]">
-        <div className="max-w-4xl mx-auto px-6 text-center">
+      <section className="py-24 bg-white">
+        <div className="section-container text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-display text-3xl md:text-4xl text-[var(--color-text-primary)] mb-4">
+            <h2 className="text-section-title mb-6">
               Ready to get started?
             </h2>
             <p className="text-body mb-8 max-w-lg mx-auto">
               Download Notchi for free and transform your MacBook notch.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/#download" className="btn-primary">
+              <Link href="/#download" className="btn-blue">
+                <AppleIcon className="w-4 h-5" />
                 Download Notchi
               </Link>
-              <Link href="/docs" className="btn-secondary">
+              <Link href="/docs" className="btn-white">
                 Read the docs
               </Link>
             </div>

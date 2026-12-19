@@ -3,213 +3,122 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
-
-interface CornerAction {
-  corner: Corner;
-  action: string;
-  shortcut?: string;
-  icon: string;
-}
-
-const cornerActions: CornerAction[] = [
-  {
-    corner: "top-left",
-    action: "Close Current Tab",
-    shortcut: "⌘W",
-    icon: "⌧",
-  },
-  {
-    corner: "top-right",
-    action: "Close Front Window",
-    icon: "✕",
-  },
-  {
-    corner: "bottom-left",
-    action: "Quit Front App",
-    shortcut: "Graceful",
-    icon: "⏻",
-  },
-  {
-    corner: "bottom-right",
-    action: "Dismiss Dialog",
-    icon: "↩",
-  },
+const corners = [
+  { id: "tl", label: "Close Tab", shortcut: "⌘W", position: "top-0 left-0", hoverPosition: "top-2 left-2" },
+  { id: "tr", label: "Close Window", shortcut: "", position: "top-0 right-0", hoverPosition: "top-2 right-2" },
+  { id: "bl", label: "Quit App", shortcut: "Graceful", position: "bottom-0 left-0", hoverPosition: "bottom-2 left-2" },
+  { id: "br", label: "Dismiss", shortcut: "Dialog", position: "bottom-0 right-0", hoverPosition: "bottom-2 right-2" },
 ];
 
-const springConfig = {
-  type: "spring" as const,
-  stiffness: 400,
-  damping: 25,
-};
-
 export default function CornerGesturesDemo() {
-  const [activeCorner, setActiveCorner] = useState<Corner | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
+  const [activeCorner, setActiveCorner] = useState<string | null>(null);
+  const [triggered, setTriggered] = useState<string | null>(null);
 
-  const handleCornerClick = (corner: Corner) => {
-    setActiveCorner(corner);
-    setShowFeedback(true);
-    setTimeout(() => setShowFeedback(false), 1500);
+  const handleTrigger = (cornerId: string) => {
+    setTriggered(cornerId);
+    setTimeout(() => setTriggered(null), 1000);
   };
-
-  const getCornerPosition = (corner: Corner) => {
-    switch (corner) {
-      case "top-left": return "top-0 left-0";
-      case "top-right": return "top-0 right-0";
-      case "bottom-left": return "bottom-0 left-0";
-      case "bottom-right": return "bottom-0 right-0";
-    }
-  };
-
-  const getCornerRadius = (corner: Corner) => {
-    switch (corner) {
-      case "top-left": return "rounded-br-xl";
-      case "top-right": return "rounded-bl-xl";
-      case "bottom-left": return "rounded-tr-xl";
-      case "bottom-right": return "rounded-tl-xl";
-    }
-  };
-
-  const activeAction = cornerActions.find((a) => a.corner === activeCorner);
 
   return (
-    <div className="relative w-full max-w-2xl mx-auto">
-      {/* Mac Screen Frame */}
-      <div className="device-frame">
-        <div className="device-screen aspect-[16/10] relative">
-          {/* Desktop background */}
-          <div className="absolute inset-0 opacity-50">
-            <div className="absolute top-1/3 left-1/4 w-48 h-48 bg-indigo-500/30 rounded-full blur-[60px]" />
-            <div className="absolute bottom-1/3 right-1/4 w-48 h-48 bg-purple-500/30 rounded-full blur-[60px]" />
-          </div>
-
-          {/* Menu bar */}
-          <div className="absolute top-0 left-0 right-0 h-6 bg-black/40 backdrop-blur-md flex items-center px-3">
-            <span className="text-white/80 text-xs font-medium"> Finder</span>
-            <div className="flex items-center gap-3 ml-3">
-              {["File", "Edit", "View", "Go"].map((item) => (
-                <span key={item} className="text-white/50 text-xs">{item}</span>
-              ))}
+    <div className="relative">
+      {/* Demo screen */}
+      <div className="relative bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl aspect-[4/3] overflow-hidden shadow-2xl">
+        {/* Fake window */}
+        <div className="absolute inset-6 bg-white rounded-xl shadow-lg overflow-hidden">
+          {/* Title bar */}
+          <div className="flex items-center gap-2 px-4 py-3 bg-gray-100 border-b border-gray-200">
+            <div className="flex gap-1.5">
+              <div className="w-3 h-3 rounded-full bg-red-500" />
+              <div className="w-3 h-3 rounded-full bg-yellow-500" />
+              <div className="w-3 h-3 rounded-full bg-green-500" />
             </div>
+            <span className="text-xs text-gray-500 ml-2">Safari — github.com</span>
           </div>
-
-          {/* Corner zones */}
-          {cornerActions.map(({ corner, action, shortcut, icon }) => (
-            <motion.div
-              key={corner}
-              className={`absolute ${getCornerPosition(corner)} w-16 h-16 cursor-pointer z-10`}
-              onMouseEnter={() => setActiveCorner(corner)}
-              onMouseLeave={() => !showFeedback && setActiveCorner(null)}
-              onClick={() => handleCornerClick(corner)}
-            >
-              <motion.div
-                className={`absolute ${getCornerPosition(corner)} w-10 h-10 ${getCornerRadius(corner)} bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center`}
-                initial={{ opacity: 0.4, scale: 0.85 }}
-                animate={{
-                  opacity: activeCorner === corner ? 1 : 0.4,
-                  scale: activeCorner === corner ? 1 : 0.85,
-                }}
-                whileHover={{ scale: 1.1 }}
-                transition={springConfig}
-              >
-                <span className="text-white text-sm font-bold">{icon}</span>
-              </motion.div>
-
-              <AnimatePresence>
-                {activeCorner === corner && (
-                  <motion.div
-                    className={`absolute ${
-                      corner.includes("left") ? "left-12" : "right-12"
-                    } ${
-                      corner.includes("top") ? "top-1" : "bottom-1"
-                    } bg-black/90 backdrop-blur-md rounded-lg px-3 py-2 whitespace-nowrap z-20`}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={springConfig}
-                  >
-                    <p className="text-white text-sm font-medium">{action}</p>
-                    {shortcut && (
-                      <p className="text-white/60 text-xs mt-0.5">{shortcut}</p>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          ))}
-
-          {/* Center content */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <AnimatePresence mode="wait">
-              {activeAction ? (
-                <motion.div
-                  key={activeAction.corner}
-                  className="text-center"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={springConfig}
-                >
-                  <div className="inline-flex items-center gap-3 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600">
-                    <span className="text-white text-xl">{activeAction.icon}</span>
-                    <div className="text-left">
-                      <p className="text-white font-semibold">{activeAction.action}</p>
-                      {activeAction.shortcut && (
-                        <p className="text-white/80 text-sm">{activeAction.shortcut}</p>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="default"
-                  className="text-center"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <p className="text-white/60 text-sm">Hover or click any corner</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+          {/* Content */}
+          <div className="p-6 text-center">
+            <p className="text-gray-400 text-sm">Move to a corner and click</p>
           </div>
-
-          {/* Notch feedback HUD */}
-          <AnimatePresence>
-            {showFeedback && activeAction && (
-              <motion.div
-                className="absolute top-0 left-1/2 -translate-x-1/2 z-30"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={springConfig}
-              >
-                <div className="bg-black/95 backdrop-blur-xl rounded-b-2xl px-5 py-2.5 border border-white/10">
-                  <div className="flex items-center gap-2">
-                    <span className="text-white">{activeAction.icon}</span>
-                    <p className="text-white font-medium text-sm">{activeAction.action}</p>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
+
+        {/* Corner zones */}
+        {corners.map((corner) => (
+          <div
+            key={corner.id}
+            className={`absolute ${corner.position} w-20 h-20 cursor-pointer`}
+            onMouseEnter={() => setActiveCorner(corner.id)}
+            onMouseLeave={() => setActiveCorner(null)}
+            onClick={() => handleTrigger(corner.id)}
+          >
+            <motion.div
+              className={`absolute ${corner.hoverPosition} w-16 h-16 rounded-xl border-2 border-dashed transition-colors ${
+                activeCorner === corner.id
+                  ? "border-blue-400 bg-blue-400/10"
+                  : "border-white/20"
+              }`}
+              animate={{
+                scale: activeCorner === corner.id ? 1.1 : 1,
+              }}
+              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            />
+          </div>
+        ))}
+
+        {/* Triggered feedback */}
+        <AnimatePresence>
+          {triggered && (
+            <motion.div
+              className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+            >
+              <div className="bg-black/80 backdrop-blur-xl text-white px-6 py-3 rounded-2xl">
+                <p className="font-medium">
+                  {corners.find((c) => c.id === triggered)?.label}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Active corner tooltip */}
+        <AnimatePresence>
+          {activeCorner && !triggered && (
+            <motion.div
+              className="absolute left-1/2 -translate-x-1/2 bottom-6"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+            >
+              <div className="bg-white shadow-lg rounded-xl px-4 py-3 text-center">
+                <p className="text-sm font-medium text-gray-900">
+                  {corners.find((c) => c.id === activeCorner)?.label}
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {corners.find((c) => c.id === activeCorner)?.shortcut || "Click to trigger"}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Trigger methods */}
-      <div className="flex flex-wrap justify-center gap-3 mt-6">
-        {[
-          { icon: "👆", text: "Two-finger swipe" },
-          { icon: "🖱️", text: "Middle-click" },
-          { icon: "⌥", text: "Option + Click" },
-        ].map(({ icon, text }) => (
+      {/* Corner legend */}
+      <div className="grid grid-cols-2 gap-3 mt-6">
+        {corners.map((corner) => (
           <div
-            key={text}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-bg-secondary)] border border-[var(--color-border)]"
+            key={corner.id}
+            className={`bg-[#F8F8FA] rounded-xl p-3 text-center transition-colors ${
+              activeCorner === corner.id ? "bg-blue-50" : ""
+            }`}
           >
-            <span className="text-sm">{icon}</span>
-            <span className="text-[var(--color-text-secondary)] text-sm">{text}</span>
+            <p className="text-xs text-[#86868B]">
+              {corner.id === "tl" && "Top-Left"}
+              {corner.id === "tr" && "Top-Right"}
+              {corner.id === "bl" && "Bottom-Left"}
+              {corner.id === "br" && "Bottom-Right"}
+            </p>
+            <p className="text-sm font-medium text-[#1D1D1F]">{corner.label}</p>
           </div>
         ))}
       </div>
