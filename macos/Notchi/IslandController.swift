@@ -1,8 +1,8 @@
 import AppKit
 import Combine
-import NotchCore
-import QuartzCore
 import SwiftUI
+
+// MARK: - Panel
 
 private final class NotchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -13,14 +13,226 @@ private final class NotchPanel: NSPanel {
     }
 }
 
+/// Shared live notch geometry for AppKit hit-testing / hover (screen + window coords).
+@MainActor
+final class NotchHitBridge {
+    weak var panel: NSPanel?
+    /// Animated / target notch size used for click-through and hover.
+    var notchWidth: CGFloat = 186
+    var notchHeight: CGFloat = 34
+
+    /// Notch rect in screen coordinates (AppKit, origin bottom-left).
+    var screenRect: CGRect {
+        guard let panel else { return .zero }
+        let midX = panel.frame.midX
+        let topY = panel.frame.maxY
+        return CGRect(
+            x: midX - notchWidth / 2,
+            y: topY - notchHeight,
+            width: notchWidth,
+            height: notchHeight
+        )
+    }
+
+    /// Notch rect in the panel contentView's coordinate space.
+    var windowRect: CGRect {
+        guard let panel else { return .zero }
+        let midX = panel.frame.width / 2
+        let topY = panel.frame.height
+        return CGRect(
+            x: midX - notchWidth / 2,
+            y: topY - notchHeight,
+            width: notchWidth,
+            height: notchHeight
+        )
+    }
+}
+
+/// Published size targets for SwiftUI spring animation (window frame stays fixed).
+@MainActor
+final class NotchLayoutState: ObservableObject {
+    @Published var targetWidth: CGFloat = 186
+    @Published var targetHeight: CGFloat = 34
+    @Published var targetExpandedWidth: CGFloat = 480
+    @Published var surface: NotchSurfaceKind = .idle
+
+    enum NotchSurfaceKind: Equatable {
+        case idle
+        case wings
+        case hud
+        case expanded
+    }
+}
+
+/// `NSHostingView` that ignores hits outside the live notch silhouette.
+private final class PassthroughHostingView<Content: View>: NSHostingView<Content> {
+    var hitBridge: NotchHitBridge?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let bridge = hitBridge else { return super.hitTest(point) }
+        let live = bridge.windowRect.insetBy(dx: -4, dy: -4)
+        guard live.width > 1, live.height > 1, live.contains(point) else { return nil }
+        return super.hitTest(point)
+    }
+}
+
+// MARK: - Size math
+
+private enum NotchMotion {
+    static let expand = Animation.spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.12)
+    static let collapse = Animation.spring(response: 0.34, dampingFraction: 0.88, blendDuration: 0.10)
+    static let tabOrHUD = Animation.spring(response: 0.32, dampingFraction: 0.86, blendDuration: 0.08)
+    static let hoverGlow = Animation.interactiveSpring(response: 0.22, dampingFraction: 0.86)
+
+    static let panelWidthMargin: CGFloat = 64
+    static let panelHeightMargin: CGFloat = 56
+    static let maxNotchWidth: CGFloat = 520
+    static let maxNotchHeight: CGFloat = 640
+}
+
+private struct NotchLayoutFingerprint: Equatable {
+    var expanded: Bool
+    var hudKey: String?
+    var tab: NotchTab
+    var pillCount: Int
+    var hasWingsSignal: Bool
+    var hasTrack: Bool
+    var showLyrics: Bool
+    var showOutputPicker: Bool
+    var outputCount: Int
+    var topCPUCount: Int
+    var activeAICount: Int
+    var aiAgentCount: Int
+    var activityFeedCount: Int
+    var calendarAuthorized: Bool
+    var meetingCount: Int
+    var remindersAuthorized: Bool
+    var reminderCount: Int
+    var portalProgress: Bool
+    var displayID: String
+    var simulateNotch: Bool
+}
+
+private enum NotchSizeCalculator {
+    static func fingerprint(model: AppModel) -> NotchLayoutFingerprint {
+        let overview = model.todayOverview
+        let hudKey: String?
+        switch model.hud {
+        case .none:
+            hudKey = nil
+        case .message(let text):
+            hudKey = "message:\(text.count)"
+        case .gesture:
+            hudKey = "gesture"
+        default:
+            hudKey = "meter"
+        }
+        return NotchLayoutFingerprint(
+            expanded: model.islandExpanded,
+            hudKey: hudKey,
+            tab: model.notchTab,
+            pillCount: model.pills.count,
+            hasWingsSignal: !model.pills.isEmpty || !model.topCPUApps.isEmpty || !model.activeAIAgents.isEmpty,
+            hasTrack: model.hasTrack,
+            showLyrics: model.showLyrics,
+            showOutputPicker: model.showOutputPicker,
+            outputCount: model.outputs.count,
+            topCPUCount: min(6, model.topCPUApps.count),
+            activeAICount: model.activeAIAgents.count,
+            aiAgentCount: min(5, model.aiAgents.count),
+            activityFeedCount: min(5, model.activityFeed.count),
+            calendarAuthorized: overview.calendarAuthorized,
+            meetingCount: overview.meetings.count,
+            remindersAuthorized: overview.remindersAuthorized,
+            reminderCount: min(4, overview.reminders.count),
+            portalProgress: model.portalProgress != nil,
+            displayID: model.settings.data.displayID,
+            simulateNotch: model.settings.data.simulateNotch
+        )
+    }
+
+    static func targetSize(model: AppModel, screen: NSScreen, metrics: NotchMeasure) -> (size: CGSize, expandedWidth: CGFloat, surface: NotchLayoutState.NotchSurfaceKind) {
+        let topClearance: CGFloat = metrics.hasHardwareNotch ? max(30, metrics.collapsed.height) : 14
+
+        if model.hud != nil {
+            let hudWidth: CGFloat
+            switch model.hud {
+            case .gesture: hudWidth = max(metrics.collapsed.width + 130, 324)
+            case .message(let text): hudWidth = max(metrics.collapsed.width + 110, min(360, CGFloat(text.count) * 8 + 110))
+            default: hudWidth = max(metrics.collapsed.width + 110, 290)
+            }
+            return (CGSize(width: hudWidth, height: topClearance + 46), 480, .hud)
+        }
+
+        if model.islandExpanded {
+            let expanded = expandedSize(model: model, topClearance: topClearance, screen: screen)
+            return (expanded.size, expanded.width, .expanded)
+        }
+
+        if !model.pills.isEmpty || !model.topCPUApps.isEmpty || !model.activeAIAgents.isEmpty {
+            let wingWidth: CGFloat = 132
+            let totalWidth = metrics.collapsed.width + wingWidth * 2 + 28
+            let size = CGSize(
+                width: min(screen.frame.width - 80, max(metrics.collapsed.width + 80, totalWidth)),
+                height: max(36, metrics.collapsed.height)
+            )
+            return (size, 480, .wings)
+        }
+
+        let idle = CGSize(width: max(140, metrics.collapsed.width), height: max(28, metrics.collapsed.height))
+        return (idle, 480, .idle)
+    }
+
+    static func expandedSize(model: AppModel, topClearance: CGFloat, screen: NSScreen) -> (size: CGSize, width: CGFloat) {
+        var h: CGFloat = topClearance + 36 // brand/status
+        h += 34 // segmented tab bar
+        switch model.notchTab {
+        case .today:
+            h += 280
+            if model.todayOverview.calendarAuthorized { h += 56 }
+            if !model.todayOverview.meetings.isEmpty { h += 48 }
+            if model.todayOverview.remindersAuthorized {
+                h += CGFloat(min(4, model.todayOverview.reminders.count) * 22)
+            } else {
+                h += 36
+            }
+        case .activity:
+            h += 170 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 34)
+            h += 28 + CGFloat(min(5, max(1, model.activityFeed.count)) * 28)
+        case .ai:
+            h += 150 + CGFloat(min(5, max(1, model.aiAgents.count)) * 86)
+        case .media:
+            h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
+            if model.showOutputPicker { h += CGFloat(min(4, max(1, model.outputs.count)) * 24 + 20) }
+            h += 40
+        case .portal:
+            h += 140
+            if model.portalProgress != nil { h += 36 }
+        case .settings:
+            h += 380
+        }
+        h += 16 // bottom padding
+        let maxHeight = min(screen.visibleFrame.height * 0.72, NotchMotion.maxNotchHeight)
+        let width: CGFloat = model.notchTab == .settings ? 520 : 480
+        let clampedWidth = min(screen.frame.width - 40, width)
+        return (CGSize(width: clampedWidth, height: min(maxHeight, max(220, h))), clampedWidth)
+    }
+
+    static func panelSize(for screen: NSScreen) -> CGSize {
+        let maxW = min(screen.frame.width - 40, NotchMotion.maxNotchWidth) + NotchMotion.panelWidthMargin
+        let maxH = min(screen.visibleFrame.height * 0.72, NotchMotion.maxNotchHeight) + NotchMotion.panelHeightMargin
+        return CGSize(width: maxW, height: max(120, maxH))
+    }
+}
+
+// MARK: - Controller
+
 @MainActor
 final class IslandController: NSObject {
     unowned let model: AppModel
     private var window: NSPanel?
-    private var widthSpring = SpringSolver.Spring1D(value: 186, target: 186, stiffness: 260, damping: 28)
-    private var heightSpring = SpringSolver.Spring1D(value: 34, target: 34, stiffness: 260, damping: 28)
-    private var link: CADisplayLink?
-    private var linkScreenID: String = ""
+    private let layout = NotchLayoutState()
+    private let hitBridge = NotchHitBridge()
     private var clickMonitor: Any?
     private var moveMonitor: Any?
     private var cancellable: AnyCancellable?
@@ -28,6 +240,7 @@ final class IslandController: NSObject {
     private var hoverCloseTask: Task<Void, Never>?
     private var pinnedOpen = false
     private var hoverOpen = false
+    private var lastFingerprint: NotchLayoutFingerprint?
 
     init(model: AppModel) {
         self.model = model
@@ -37,11 +250,14 @@ final class IslandController: NSObject {
     func start() {
         let screen = NotchScreen.screen(id: model.settings.data.displayID)
         let metrics = NotchMeasure.read(screen)
-        widthSpring = SpringSolver.Spring1D(value: metrics.collapsed.width, target: metrics.collapsed.width, stiffness: 260, damping: 28)
-        heightSpring = SpringSolver.Spring1D(value: metrics.collapsed.height, target: metrics.collapsed.height, stiffness: 260, damping: 28)
+        layout.targetWidth = metrics.collapsed.width
+        layout.targetHeight = metrics.collapsed.height
+        hitBridge.notchWidth = metrics.collapsed.width
+        hitBridge.notchHeight = metrics.collapsed.height
 
+        let panelSize = NotchSizeCalculator.panelSize(for: screen)
         let panel = NotchPanel(
-            contentRect: NSRect(x: 0, y: 0, width: metrics.collapsed.width, height: metrics.collapsed.height),
+            contentRect: NSRect(x: 0, y: 0, width: panelSize.width, height: panelSize.height),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -56,13 +272,17 @@ final class IslandController: NSObject {
         panel.isMovable = false
         panel.becomesKeyOnlyIfNeeded = true
 
-        let host = NSHostingView(rootView: IslandView(model: model, onTogglePin: { [weak self] in
-            self?.togglePinned()
-        }, onCollapse: { [weak self] in
-            self?.collapse()
-        }))
+        let host = PassthroughHostingView(rootView: IslandView(
+            model: model,
+            layout: layout,
+            hitBridge: hitBridge,
+            onTogglePin: { [weak self] in self?.togglePinned() },
+            onCollapse: { [weak self] in self?.collapse() }
+        ))
+        host.hitBridge = hitBridge
         host.wantsLayer = true
         panel.contentView = host
+        hitBridge.panel = panel
         panel.orderFrontRegardless()
         window = panel
 
@@ -70,7 +290,7 @@ final class IslandController: NSObject {
             self?.makeKeyForInput()
         }
 
-        attachDisplayLink(for: screen)
+        placeFixedPanel(on: screen)
 
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in self?.collapseIfOutside() }
@@ -85,16 +305,14 @@ final class IslandController: NSObject {
             object: nil
         )
         cancellable = model.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.retarget() }
+            DispatchQueue.main.async { self?.retargetIfNeeded() }
         }
-        retarget()
+        retargetIfNeeded(force: true)
     }
 
     func stop() {
         hoverOpenTask?.cancel()
         hoverCloseTask?.cancel()
-        link?.invalidate()
-        link = nil
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         if let moveMonitor { NSEvent.removeMonitor(moveMonitor) }
         NotificationCenter.default.removeObserver(self)
@@ -109,30 +327,23 @@ final class IslandController: NSObject {
         window.makeKeyAndOrderFront(nil)
     }
 
-    private func attachDisplayLink(for screen: NSScreen) {
-        let id = NotchScreen.id(screen)
-        if link != nil && linkScreenID == id { return }
-        link?.invalidate()
-        let displayLink = screen.displayLink(target: self, selector: #selector(step(_:)))
-        displayLink.add(to: .main, forMode: .common)
-        link = displayLink
-        linkScreenID = id
-    }
-
     @objc private func screensChanged() {
         let screen = NotchScreen.screen(id: model.settings.data.displayID)
-        attachDisplayLink(for: screen)
-        retarget()
+        placeFixedPanel(on: screen)
+        retargetIfNeeded(force: true)
     }
 
-    @objc private func step(_ link: CADisplayLink) {
-        let dt = min(0.05, max(0.001, link.targetTimestamp - link.timestamp))
-        widthSpring.step(dt: dt)
-        heightSpring.step(dt: dt)
-        place(width: widthSpring.value, height: heightSpring.value)
-        if widthSpring.settled && heightSpring.settled {
-            link.isPaused = true
-        }
+    /// Stable, oversized transparent panel — repositioned only on startup / display change.
+    private func placeFixedPanel(on screen: NSScreen) {
+        guard let window else { return }
+        let size = NotchSizeCalculator.panelSize(for: screen)
+        let frame = NSRect(
+            x: screen.frame.midX - size.width / 2,
+            y: screen.frame.maxY - size.height,
+            width: size.width,
+            height: size.height
+        )
+        window.setFrame(frame, display: true)
     }
 
     private func togglePinned() {
@@ -162,25 +373,28 @@ final class IslandController: NSObject {
         window?.styleMask = [.borderless, .nonactivatingPanel]
     }
 
+    private func liveHitRect(expandedPadding: Bool) -> CGRect {
+        let inset: CGFloat = expandedPadding ? -16 : -10
+        let dy: CGFloat = expandedPadding ? -16 : -6
+        return hitBridge.screenRect.insetBy(dx: inset, dy: dy)
+    }
+
     private func handlePointerMoved() {
-        guard model.settings.data.notchHoverToOpen, !model.locked, let window else { return }
+        guard model.settings.data.notchHoverToOpen, !model.locked else { return }
         // Keep Settings / input tabs pinned open — don't auto-collapse while editing.
         if model.islandExpanded && (model.notchTab == .settings || pinnedOpen) { return }
         let mouse = NSEvent.mouseLocation
-        let hitRect = model.islandExpanded
-            ? window.frame.insetBy(dx: -16, dy: -16)
-            : window.frame.insetBy(dx: -10, dy: -6)
-        let inside = hitRect.contains(mouse)
+        let inside = liveHitRect(expandedPadding: model.islandExpanded).contains(mouse)
 
         if inside {
             hoverCloseTask?.cancel()
             hoverCloseTask = nil
             if !model.islandExpanded && hoverOpenTask == nil {
                 hoverOpenTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 180_000_000)
+                    try? await Task.sleep(nanoseconds: 120_000_000)
                     guard let self, !Task.isCancelled else { return }
                     let nowMouse = NSEvent.mouseLocation
-                    if let frame = self.window?.frame, frame.insetBy(dx: -10, dy: -6).contains(nowMouse) {
+                    if self.liveHitRect(expandedPadding: false).contains(nowMouse) {
                         self.hoverOpen = true
                         self.model.islandExpanded = true
                         self.model.userCollapsed = false
@@ -193,10 +407,10 @@ final class IslandController: NSObject {
             hoverOpenTask = nil
             if model.islandExpanded && hoverOpen && !pinnedOpen && hoverCloseTask == nil {
                 hoverCloseTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 420_000_000)
+                    try? await Task.sleep(nanoseconds: 340_000_000)
                     guard let self, !Task.isCancelled else { return }
                     let nowMouse = NSEvent.mouseLocation
-                    if let frame = self.window?.frame, !frame.insetBy(dx: -16, dy: -16).contains(nowMouse) {
+                    if !self.liveHitRect(expandedPadding: true).contains(nowMouse) {
                         self.hoverOpen = false
                         self.model.islandExpanded = false
                     }
@@ -206,91 +420,37 @@ final class IslandController: NSObject {
         }
     }
 
-    private func retarget() {
+    private func retargetIfNeeded(force: Bool = false) {
+        let fingerprint = NotchSizeCalculator.fingerprint(model: model)
+        if !force, fingerprint == lastFingerprint { return }
+        lastFingerprint = fingerprint
+
         let screen = NotchScreen.screen(id: model.settings.data.displayID)
-        attachDisplayLink(for: screen)
         let metrics = NotchMeasure.read(screen)
-        let expanded = model.islandExpanded
-        let hud = model.hud != nil
-        let topClearance: CGFloat = metrics.hasHardwareNotch ? max(30, metrics.collapsed.height) : 14
+        let target = NotchSizeCalculator.targetSize(model: model, screen: screen, metrics: metrics)
 
-        var size = metrics.collapsed
-        if hud {
-            let hudWidth: CGFloat
-            switch model.hud {
-            case .gesture: hudWidth = max(metrics.collapsed.width + 130, 324)
-            case .message(let text): hudWidth = max(metrics.collapsed.width + 110, min(360, CGFloat(text.count) * 8 + 110))
-            default: hudWidth = max(metrics.collapsed.width + 110, 290)
-            }
-            size = CGSize(width: hudWidth, height: topClearance + 46)
-        } else if expanded {
-            size = expandedSize(topClearance: topClearance, screen: screen)
-        } else if !model.pills.isEmpty || !model.topCPUApps.isEmpty || !model.activeAIAgents.isEmpty {
-            let wingWidth: CGFloat = 132
-            let totalWidth = metrics.collapsed.width + wingWidth * 2 + 28
-            size = CGSize(width: min(screen.frame.width - 80, max(metrics.collapsed.width + 80, totalWidth)), height: max(36, metrics.collapsed.height))
-        } else {
-            size = CGSize(width: max(140, metrics.collapsed.width), height: max(28, metrics.collapsed.height))
-        }
+        layout.targetExpandedWidth = target.expandedWidth
+        layout.surface = target.surface
+        layout.targetWidth = max(120, target.size.width)
+        layout.targetHeight = max(26, target.size.height)
 
-        window?.hasShadow = expanded || hud
-        widthSpring.target = size.width
-        heightSpring.target = size.height
-        link?.isPaused = false
-        place(width: widthSpring.value, height: heightSpring.value)
-    }
-
-    private func expandedSize(topClearance: CGFloat, screen: NSScreen) -> CGSize {
-        var h: CGFloat = topClearance + 36 // brand/status
-        h += 34 // segmented tab bar
-        switch model.notchTab {
-        case .today:
-            h += 280
-            if model.todayOverview.calendarAuthorized { h += 56 }
-            if !model.todayOverview.meetings.isEmpty { h += 48 }
-            if model.todayOverview.remindersAuthorized { h += CGFloat(min(4, model.todayOverview.reminders.count) * 22) }
-            else { h += 36 }
-        case .activity:
-            h += 170 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 34)
-            h += 28 + CGFloat(min(5, max(1, model.activityFeed.count)) * 28)
-        case .ai:
-            h += 150 + CGFloat(min(5, max(1, model.aiAgents.count)) * 86)
-        case .media:
-            h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
-            if model.showOutputPicker { h += CGFloat(min(4, max(1, model.outputs.count)) * 24 + 20) }
-            h += 40
-        case .portal:
-            h += 140
-            if model.portalProgress != nil { h += 36 }
-        case .settings:
-            h += 380
-        }
-        h += 16 // bottom padding
-        let maxHeight = min(screen.visibleFrame.height * 0.72, 640)
-        let width: CGFloat = model.notchTab == .settings ? 520 : 480
-        return CGSize(width: min(screen.frame.width - 40, width), height: min(maxHeight, max(220, h)))
-    }
-
-    private func place(width: Double, height: Double) {
-        guard let window else { return }
-        let screen = NotchScreen.screen(id: model.settings.data.displayID)
-        let w = max(120, width)
-        let h = max(26, height)
-        // Always anchored flush with the top edge of the display (0pt gap) so the island merges with the hardware notch.
-        let frame = NSRect(x: screen.frame.midX - w / 2, y: screen.frame.maxY - h, width: w, height: h)
-        window.setFrame(frame, display: true)
+        // Seed hit-testing immediately to the target silhouette (visual springs catch up in SwiftUI).
+        hitBridge.notchWidth = layout.targetWidth
+        hitBridge.notchHeight = layout.targetHeight
     }
 
     private func collapseIfOutside() {
-        guard model.islandExpanded, let window else { return }
+        guard model.islandExpanded else { return }
         // Don't dismiss Settings mid-edit from an incidental click if the panel is key.
-        if model.notchTab == .settings, window.isKeyWindow { return }
+        if model.notchTab == .settings, window?.isKeyWindow == true { return }
         let mouse = NSEvent.mouseLocation
-        if !window.frame.insetBy(dx: -12, dy: -12).contains(mouse) {
+        if !liveHitRect(expandedPadding: true).insetBy(dx: 4, dy: 4).contains(mouse) {
             collapse()
         }
     }
 }
+
+// MARK: - Shape
 
 /// Unified hardware-notch-joined Dynamic Island silhouette with concave top ears and continuous bottom corners.
 struct NotchShape: Shape {
@@ -340,8 +500,12 @@ struct NotchShape: Shape {
     }
 }
 
+// MARK: - Island view
+
 struct IslandView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var layout: NotchLayoutState
+    var hitBridge: NotchHitBridge
     var onTogglePin: () -> Void
     var onCollapse: () -> Void
 
@@ -350,6 +514,16 @@ struct IslandView: View {
     @State private var glowUnit = UnitPoint(x: 0.5, y: 0.12)
     @State private var glowStrength: CGFloat = 0.28
 
+    /// Local animated silhouette (GPU-composited; window frame stays fixed).
+    @State private var animWidth: CGFloat = 186
+    @State private var animHeight: CGFloat = 34
+    @State private var earRadius: CGFloat = 10
+    @State private var bottomRadius: CGFloat = 16
+    @State private var contentScale: CGFloat = 1
+    @State private var contentOpacity: CGFloat = 1
+
+    @Namespace private var tabNamespace
+
     private static let restGlowUnit = UnitPoint(x: 0.5, y: 0.12)
 
     private var metrics: NotchMeasure {
@@ -357,19 +531,11 @@ struct IslandView: View {
     }
 
     private var isActiveSurface: Bool {
-        model.hud != nil || model.islandExpanded || !model.pills.isEmpty || !model.topCPUApps.isEmpty || !model.activeAIAgents.isEmpty
+        layout.surface != .idle
     }
 
     private var showSimulatedHousing: Bool {
         model.settings.data.simulateNotch || !metrics.hasHardwareNotch
-    }
-
-    private var earRadius: CGFloat {
-        model.islandExpanded ? 14 : 10
-    }
-
-    private var bottomRadius: CGFloat {
-        model.islandExpanded ? 24 : 16
     }
 
     private var chrome: Chrome {
@@ -397,7 +563,54 @@ struct IslandView: View {
         }
     }
 
+    private var sizeAnimation: Animation {
+        switch layout.surface {
+        case .expanded:
+            // Expanding from a smaller surface uses the expand spring; in-tab resizes stay snappier.
+            if model.islandExpanded && animHeight > 80 {
+                return NotchMotion.tabOrHUD
+            }
+            return NotchMotion.expand
+        case .hud:
+            return NotchMotion.tabOrHUD
+        case .wings, .idle:
+            return NotchMotion.collapse
+        }
+    }
+
     var body: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+
+            notchBody
+                .frame(width: animWidth, height: animHeight, alignment: .top)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear {
+            animWidth = layout.targetWidth
+            animHeight = layout.targetHeight
+            earRadius = model.islandExpanded ? 14 : 10
+            bottomRadius = model.islandExpanded ? 24 : 16
+            glowStrength = ambientRestStrength
+            syncHitBridge()
+        }
+        .onChange(of: layout.targetWidth) { _, _ in animateToTargets() }
+        .onChange(of: layout.targetHeight) { _, _ in animateToTargets() }
+        .onChange(of: layout.surface) { _, surface in
+            animateToTargets()
+            animateContentPresence(for: surface)
+        }
+        .onChange(of: model.settings.data.appearance) { _, _ in
+            withAnimation(.easeOut(duration: 0.22)) {
+                glowStrength = cursorInside ? ambientGlowMaxStrength : ambientRestStrength
+                if !cursorInside { glowUnit = Self.restGlowUnit }
+            }
+        }
+        .onChange(of: animWidth) { _, _ in syncHitBridge() }
+        .onChange(of: animHeight) { _, _ in syncHitBridge() }
+    }
+
+    private var notchBody: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 if isActiveSurface || showSimulatedHousing {
@@ -422,20 +635,30 @@ struct IslandView: View {
                         }
                         .overlay {
                             NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
-                                .stroke(cursorRimStroke(in: geo.size), lineWidth: model.islandExpanded || model.hud != nil ? 0.95 : 0.75)
+                                .stroke(
+                                    cursorRimStroke(in: geo.size),
+                                    lineWidth: layout.surface == .expanded || layout.surface == .hud ? 0.95 : 0.75
+                                )
                         }
+                        .shadow(
+                            color: (layout.surface == .expanded || layout.surface == .hud)
+                                ? chrome.shadow.opacity(0.55)
+                                : .clear,
+                            radius: 18,
+                            y: 10
+                        )
                 } else {
                     // Invisible hit target directly over the hardware notch for hover/click.
                     NotchShape(topEarRadius: 8, bottomRadius: 14)
                         .fill(Color.black.opacity(0.001))
                 }
 
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                surfaceContent
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                     .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
+            .contentShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
             .onContinuousHover(coordinateSpace: .local) { phase in
                 handleContinuousHover(phase, in: geo.size)
             }
@@ -444,24 +667,61 @@ struct IslandView: View {
                     onTogglePin()
                 }
             }
-            .onAppear {
-                glowStrength = ambientRestStrength
-                if !cursorInside { glowUnit = Self.restGlowUnit }
-            }
-            .onChange(of: model.settings.data.appearance) { _, _ in
-                withAnimation(.easeOut(duration: 0.22)) {
-                    glowStrength = cursorInside ? ambientGlowMaxStrength : ambientRestStrength
-                    if !cursorInside { glowUnit = Self.restGlowUnit }
-                }
-            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.notchTab)
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.islandExpanded)
-        .animation(.easeInOut(duration: 0.25), value: model.settings.data.appearance)
     }
 
-    // MARK: - Ambient glass light
+    // MARK: - Motion helpers
+
+    private func animateToTargets() {
+        let expanding = layout.targetWidth > animWidth + 8 || layout.targetHeight > animHeight + 8
+        let animation: Animation = {
+            switch layout.surface {
+            case .expanded:
+                return expanding ? NotchMotion.expand : NotchMotion.tabOrHUD
+            case .hud:
+                return NotchMotion.tabOrHUD
+            case .wings, .idle:
+                return NotchMotion.collapse
+            }
+        }()
+
+        withAnimation(animation) {
+            animWidth = layout.targetWidth
+            animHeight = layout.targetHeight
+            earRadius = (layout.surface == .expanded) ? 14 : 10
+            bottomRadius = (layout.surface == .expanded) ? 24 : 16
+        }
+        syncHitBridge()
+    }
+
+    private func animateContentPresence(for surface: NotchLayoutState.NotchSurfaceKind) {
+        switch surface {
+        case .expanded:
+            contentScale = 0.96
+            contentOpacity = 0
+            withAnimation(NotchMotion.expand) {
+                contentScale = 1
+                contentOpacity = 1
+            }
+        case .hud, .wings:
+            withAnimation(NotchMotion.tabOrHUD) {
+                contentScale = 1
+                contentOpacity = 1
+            }
+        case .idle:
+            withAnimation(NotchMotion.collapse) {
+                contentOpacity = 1
+                contentScale = 1
+            }
+        }
+    }
+
+    private func syncHitBridge() {
+        hitBridge.notchWidth = animWidth
+        hitBridge.notchHeight = animHeight
+    }
+
+    // MARK: - Ambient glass light (no Gaussian blur — multi-stop soft gradients)
 
     private func ambientLightLayer(in size: CGSize) -> some View {
         let cyan = Color(red: 0.22, green: 0.74, blue: 0.97) // #38BDF8
@@ -472,45 +732,50 @@ struct IslandView: View {
         return ZStack {
             // Soft indigo wash
             RadialGradient(
-                colors: [
-                    indigo.opacity(0.55 * glowStrength),
-                    indigo.opacity(0.12 * glowStrength),
-                    Color.clear
+                stops: [
+                    .init(color: indigo.opacity(0.50 * glowStrength), location: 0),
+                    .init(color: indigo.opacity(0.22 * glowStrength), location: 0.28),
+                    .init(color: indigo.opacity(0.08 * glowStrength), location: 0.55),
+                    .init(color: indigo.opacity(0.02 * glowStrength), location: 0.78),
+                    .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
                 startRadius: 0,
                 endRadius: radius * 1.15
             )
-            .blur(radius: 28)
 
             // Cyan electric bloom
             RadialGradient(
-                colors: [
-                    cyan.opacity(0.48 * glowStrength),
-                    cyan.opacity(0.10 * glowStrength),
-                    Color.clear
+                stops: [
+                    .init(color: cyan.opacity(0.42 * glowStrength), location: 0),
+                    .init(color: cyan.opacity(0.18 * glowStrength), location: 0.32),
+                    .init(color: cyan.opacity(0.06 * glowStrength), location: 0.58),
+                    .init(color: cyan.opacity(0.015 * glowStrength), location: 0.8),
+                    .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
                 startRadius: 0,
                 endRadius: radius * 0.85
             )
-            .blur(radius: 18)
 
             // Soft white core
             RadialGradient(
-                colors: [
-                    coreWhite.opacity(0.32 * glowStrength),
-                    coreWhite.opacity(0.06 * glowStrength),
-                    Color.clear
+                stops: [
+                    .init(color: coreWhite.opacity(0.28 * glowStrength), location: 0),
+                    .init(color: coreWhite.opacity(0.12 * glowStrength), location: 0.25),
+                    .init(color: coreWhite.opacity(0.04 * glowStrength), location: 0.55),
+                    .init(color: coreWhite.opacity(0.01 * glowStrength), location: 0.78),
+                    .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
                 startRadius: 0,
                 endRadius: radius * 0.38
             )
-            .blur(radius: 10)
         }
         .allowsHitTesting(false)
         .opacity(chrome.isLight ? 0.55 : 1)
+        .animation(NotchMotion.hoverGlow, value: glowUnit)
+        .animation(NotchMotion.hoverGlow, value: glowStrength)
     }
 
     private func cursorRimStroke(in size: CGSize) -> some ShapeStyle {
@@ -546,10 +811,8 @@ struct IslandView: View {
                 y: min(1, max(0, point.y / max(size.height, 1)))
             )
             cursorInside = true
-            withAnimation(.easeOut(duration: 0.18)) {
-                glowUnit = unit
-                glowStrength = ambientGlowMaxStrength
-            }
+            glowUnit = unit
+            glowStrength = ambientGlowMaxStrength
         case .ended:
             cursorInside = false
             withAnimation(.easeOut(duration: 0.45)) {
@@ -559,17 +822,29 @@ struct IslandView: View {
         }
     }
 
+    // MARK: - Surfaces
+
     @ViewBuilder
-    private var content: some View {
-        if let hud = model.hud {
-            hudSurface(hud)
-        } else if model.islandExpanded {
-            expandedDashboard
-        } else if !model.pills.isEmpty || !model.topCPUApps.isEmpty || !model.activeAIAgents.isEmpty {
-            collapsedWings
-        } else {
-            idleHousing
+    private var surfaceContent: some View {
+        ZStack(alignment: .top) {
+            if layout.surface == .hud, let hud = model.hud {
+                hudSurface(hud)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+            } else if layout.surface == .expanded {
+                expandedDashboard
+                    .frame(width: layout.targetExpandedWidth, alignment: .top)
+                    .scaleEffect(contentScale, anchor: .top)
+                    .opacity(contentOpacity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+            } else if layout.surface == .wings {
+                collapsedWings
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+            } else {
+                idleHousing
+                    .transition(.opacity)
+            }
         }
+        .animation(sizeAnimation, value: layout.surface)
     }
 
     private var idleHousing: some View {
@@ -724,6 +999,7 @@ struct IslandView: View {
         return .white
     }
 
+    /// Laid out at fixed `targetExpandedWidth` so text never reflows while the clip unfurls.
     private var expandedDashboard: some View {
         let topPad: CGFloat = metrics.hasHardwareNotch ? max(30, metrics.collapsed.height) : 12
 
@@ -738,10 +1014,14 @@ struct IslandView: View {
                 tabContent
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 4)
+                    .id(model.notchTab)
+                    .transition(.opacity.combined(with: .offset(y: 4)))
             }
+            .animation(NotchMotion.tabOrHUD, value: model.notchTab)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 14)
+        .frame(width: layout.targetExpandedWidth, alignment: .topLeading)
     }
 
     private var headerBar: some View {
@@ -820,7 +1100,7 @@ struct IslandView: View {
         HStack(spacing: 3) {
             ForEach(NotchTab.allCases) { tab in
                 Button {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                    withAnimation(NotchMotion.tabOrHUD) {
                         model.notchTab = tab
                     }
                     if tab == .settings {
@@ -839,10 +1119,13 @@ struct IslandView: View {
                     .foregroundStyle(model.notchTab == tab ? .white : .white.opacity(0.5))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
-                    .background(
-                        Capsule()
-                            .fill(model.notchTab == tab ? .white.opacity(0.16) : .clear)
-                    )
+                    .background {
+                        if model.notchTab == tab {
+                            Capsule()
+                                .fill(.white.opacity(0.16))
+                                .matchedGeometryEffect(id: "notchTabPill", in: tabNamespace)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
             }
