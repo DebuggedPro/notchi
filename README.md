@@ -127,8 +127,37 @@ The `.ipa` is development-signed with the Debugged Pro team (`YLKU69SJ9T`) and o
 | `macos/Notchi/` | macOS menu bar and notch app (`com.debuggedpro.notchi`) |
 | `ios/Portal/` | iOS **Notchi Portal** companion app (`com.debuggedpro.notchi.portal`) |
 | `Shared/` | `NotchiShared` Swift package (`NotchCore` and `PortalLink`) and unit tests |
+| `web/` | Next.js showcase website with interactive demos |
 | `docs/screenshots/` | Screenshots used in this README |
 | `scripts/` | Utility scripts such as icon generation (`scripts/make-icons.py`) |
+
+## Showcase Website
+
+The `web/` directory contains an interactive showcase website built with Next.js (App Router), TypeScript, Tailwind CSS, and Framer Motion. It features:
+
+- Interactive live notch demo with theme switcher (Liquid Glass, Dark, Light)
+- Corner gestures visualization
+- Notchi Portal file transfer demo
+- Screenshot gallery
+- Download section with installation instructions
+
+### Running the Website
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### Building for Production
+
+```bash
+cd web
+npm run build
+npm start
+```
 
 ## Building from Source
 
