@@ -19,6 +19,13 @@ const navItems = [
 
 const SCROLL_THRESHOLD = 24;
 
+const notchSpring = {
+  type: "spring" as const,
+  stiffness: 320,
+  damping: 32,
+  mass: 0.75,
+};
+
 function subscribeScroll(onStoreChange: () => void) {
   window.addEventListener("scroll", onStoreChange, { passive: true });
   window.addEventListener("resize", onStoreChange, { passive: true });
@@ -44,22 +51,51 @@ function useIsScrolled() {
   );
 }
 
+function subscribeMd(onStoreChange: () => void) {
+  const mq = window.matchMedia("(min-width: 768px)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getMdSnapshot() {
+  return window.matchMedia("(min-width: 768px)").matches;
+}
+
+function getServerMdSnapshot() {
+  return false;
+}
+
+function useIsMd() {
+  return useSyncExternalStore(subscribeMd, getMdSnapshot, getServerMdSnapshot);
+}
+
+/** True concave MacBook notch fillets — curve INWARD from bezel into the notch walls. */
 function NotchEar({ side }: { side: "left" | "right" }) {
   const isLeft = side === "left";
   return (
-    <svg
+    <motion.svg
       className={`pointer-events-none absolute top-0 ${
-        isLeft ? "-left-4 md:-left-5" : "-right-4 md:-right-5"
+        isLeft
+          ? "-left-[15.5px] md:-left-[19.5px]"
+          : "-right-[15.5px] md:-right-[19.5px]"
       } h-4 w-4 md:h-5 md:w-5`}
       viewBox="0 0 20 20"
       aria-hidden="true"
+      initial={{ opacity: 0, scale: 0.55 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.55 }}
+      transition={notchSpring}
+      style={{ transformOrigin: isLeft ? "100% 0%" : "0% 0%" }}
     >
-      {isLeft ? (
-        <path d="M20 0v20C8.954 20 0 11.046 0 0h20z" fill="#000000" />
-      ) : (
-        <path d="M0 0v20C11.046 20 20 11.046 20 0H0z" fill="#000000" />
-      )}
-    </svg>
+      <path
+        d={
+          isLeft
+            ? "M0 0C11.046 0 20 8.954 20 20V0H0Z"
+            : "M20 0C8.954 0 0 8.954 0 20V0H20Z"
+        }
+        fill="#000000"
+      />
+    </motion.svg>
   );
 }
 
@@ -148,6 +184,7 @@ function MenuIcon({ open }: { open: boolean }) {
 
 export default function Header() {
   const isScrolled = useIsScrolled();
+  const isMd = useIsMd();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [soundActive, setSoundActive] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -175,33 +212,69 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
-      <div
-        className={`pointer-events-auto mx-auto transition-all duration-300 ease-out ${
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex flex-col items-center justify-center">
+      {/* Notch / pill — width uses % (never 100vw) so ears stay on-screen */}
+      <motion.div
+        layout
+        className={`pointer-events-auto ${
           isScrolled
-            ? "mt-0 w-fit max-w-[calc(100%-1.5rem)]"
-            : "mt-3 w-[min(100%-1.5rem,1100px)] md:mt-4"
+            ? "w-[min(calc(100%-3rem),320px)] md:w-fit"
+            : "w-[min(100%-1.5rem,1100px)]"
         }`}
+        animate={{
+          y: isScrolled ? 0 : isMd ? 16 : 12,
+        }}
+        transition={notchSpring}
       >
-        <div
-          className={`relative transition-all duration-300 ease-out ${
-            isScrolled
-              ? "rounded-b-[18px] border border-b border-white/[0.08] bg-black shadow-[0_10px_28px_rgba(0,0,0,0.35)] md:rounded-b-[22px]"
-              : "rounded-full border border-black/5 bg-white/92 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur-[20px] saturate-150"
-          }`}
+        <motion.div
+          layout
+          className="relative overflow-visible"
+          animate={{
+            backgroundColor: isScrolled
+              ? "#000000"
+              : "rgba(255, 255, 255, 0.92)",
+            borderTopLeftRadius: isScrolled ? 0 : 9999,
+            borderTopRightRadius: isScrolled ? 0 : 9999,
+            borderBottomLeftRadius: isScrolled ? (isMd ? 24 : 20) : 9999,
+            borderBottomRightRadius: isScrolled ? (isMd ? 24 : 20) : 9999,
+            borderWidth: isScrolled ? 0 : 1,
+            borderColor: isScrolled
+              ? "rgba(0, 0, 0, 0)"
+              : "rgba(0, 0, 0, 0.05)",
+            boxShadow: isScrolled
+              ? "0 10px 30px rgba(0,0,0,0.28)"
+              : "0 8px 30px rgba(0,0,0,0.08)",
+            backdropFilter: isScrolled
+              ? "blur(0px)"
+              : "blur(20px) saturate(150%)",
+          }}
+          transition={notchSpring}
+          style={{
+            borderStyle: "solid",
+            WebkitBackdropFilter: isScrolled
+              ? "blur(0px)"
+              : "blur(20px) saturate(150%)",
+          }}
         >
-          {isScrolled && (
-            <>
-              <NotchEar side="left" />
-              <NotchEar side="right" />
-            </>
-          )}
+          <AnimatePresence>
+            {isScrolled && (
+              <>
+                <NotchEar key="ear-left" side="left" />
+                <NotchEar key="ear-right" side="right" />
+              </>
+            )}
+          </AnimatePresence>
 
           {/* Desktop bar */}
-          <div
-            className={`hidden items-center gap-5 px-4 transition-all duration-300 ease-out md:flex lg:gap-6 ${
-              isScrolled ? "h-[52px] px-5 lg:px-6" : "h-14 px-4"
-            }`}
+          <motion.div
+            layout
+            className="hidden items-center gap-5 px-4 md:flex lg:gap-6"
+            animate={{
+              height: isScrolled ? 48 : 56,
+              paddingLeft: isScrolled ? 20 : 16,
+              paddingRight: isScrolled ? 20 : 16,
+            }}
+            transition={notchSpring}
           >
             <Link href="/" className="flex shrink-0 items-center gap-2.5">
               <Image
@@ -218,12 +291,19 @@ export default function Header() {
                 }`}
                 priority
               />
-              {isScrolled && (
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-[#5AC8FA]/80 shadow-[0_0_6px_rgba(90,200,250,0.55)]"
-                  aria-hidden="true"
-                />
-              )}
+              <AnimatePresence>
+                {isScrolled && (
+                  <motion.span
+                    key="live-dot"
+                    className="h-1.5 w-1.5 rounded-full bg-[#5AC8FA]/80 shadow-[0_0_6px_rgba(90,200,250,0.55)]"
+                    aria-hidden="true"
+                    initial={{ opacity: 0, scale: 0.5 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.5 }}
+                    transition={notchSpring}
+                  />
+                )}
+              </AnimatePresence>
             </Link>
 
             <nav className="flex items-center gap-0.5">
@@ -269,15 +349,16 @@ export default function Header() {
                 {!isScrolled && <span className="ml-0.5">→</span>}
               </button>
             </div>
-          </div>
+          </motion.div>
 
           {/* Mobile bar */}
-          <div
-            className={`flex items-center gap-2 px-3 transition-all duration-300 ease-out md:hidden ${
-              isScrolled
-                ? "h-11 w-[min(100vw-1.5rem,360px)]"
-                : "h-14 w-full"
-            }`}
+          <motion.div
+            layout
+            className="flex w-full items-center gap-2 px-3 md:hidden"
+            animate={{
+              height: isScrolled ? 44 : 56,
+            }}
+            transition={notchSpring}
           >
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
               <Image
@@ -306,16 +387,23 @@ export default function Header() {
             </Link>
 
             <div className="flex shrink-0 items-center gap-1">
-              {isScrolled && (
-                <button
-                  type="button"
-                  onClick={handleMacDownload}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#0071E3] px-2.5 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-[#0077ED]"
-                >
-                  <AppleIcon className="h-3 w-3 shrink-0" />
-                  Download
-                </button>
-              )}
+              <AnimatePresence>
+                {isScrolled && (
+                  <motion.button
+                    key="mobile-download"
+                    type="button"
+                    onClick={handleMacDownload}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#0071E3] px-2.5 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-[#0077ED]"
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={notchSpring}
+                  >
+                    <AppleIcon className="h-3 w-3 shrink-0" />
+                    Download
+                  </motion.button>
+                )}
+              </AnimatePresence>
               <button
                 type="button"
                 className={`relative z-10 flex shrink-0 items-center justify-center rounded-full transition-colors ${
@@ -330,77 +418,77 @@ export default function Header() {
                 <MenuIcon open={isMobileMenuOpen} />
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
+      </motion.div>
 
-        {/* Mobile menu — light under pill, dark tucked under notch */}
-        <AnimatePresence>
-          {isMobileMenuOpen && (
-            <motion.div
-              className={`w-full overflow-hidden md:hidden ${
-                isScrolled
-                  ? "mt-2 rounded-2xl border border-white/10 bg-[#09090b]/96 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-                  : "mt-2 rounded-2xl border border-black/5 bg-white/95 shadow-lg backdrop-blur-xl"
-              }`}
-              initial={{ opacity: 0, y: -10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              transition={{ duration: 0.2 }}
-            >
-              <nav className="flex flex-col gap-1 p-4">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
-                      isScrolled
-                        ? pathname === item.href
-                          ? "bg-white/10 text-white"
-                          : "text-zinc-300 hover:bg-white/10 hover:text-white"
-                        : pathname === item.href
-                          ? "bg-black/5 text-[#1D1D1F]"
-                          : "text-[#6E6E73] hover:bg-black/5 hover:text-[#1D1D1F]"
-                    }`}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    {item.name}
-                  </Link>
-                ))}
-                <div
-                  className={`mt-2 flex items-center justify-between border-t px-4 py-3 pt-4 ${
-                    isScrolled ? "border-white/10" : "border-black/5"
-                  }`}
-                >
-                  <span
-                    className={`text-sm ${
-                      isScrolled ? "text-zinc-400" : "text-[#6E6E73]"
-                    }`}
-                  >
-                    Sound effects
-                  </span>
-                  <ActivityBars
-                    active={soundActive}
-                    onClick={handleSoundToggle}
-                    dark={isScrolled}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className={`mt-3 flex w-full items-center justify-center gap-2 text-center ${
+      {/* Mobile menu — sibling of notch so its width never shifts the notch */}
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <motion.div
+            className={`pointer-events-auto overflow-hidden md:hidden ${
+              isScrolled
+                ? "mt-2 w-[min(calc(100vw-1.5rem),360px)] rounded-2xl border border-white/10 bg-[#09090b]/96 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+                : "mt-2 w-[min(100%-1.5rem,1100px)] rounded-2xl border border-black/5 bg-white/95 shadow-lg backdrop-blur-xl"
+            }`}
+            initial={{ opacity: 0, y: -10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+          >
+            <nav className="flex flex-col gap-1 p-4">
+              {navItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={`rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
                     isScrolled
-                      ? "rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#1D1D1F]"
-                      : "btn-blue"
+                      ? pathname === item.href
+                        ? "bg-white/10 text-white"
+                        : "text-zinc-300 hover:bg-white/10 hover:text-white"
+                      : pathname === item.href
+                        ? "bg-black/5 text-[#1D1D1F]"
+                        : "text-[#6E6E73] hover:bg-black/5 hover:text-[#1D1D1F]"
                   }`}
-                  onClick={handleMacDownload}
+                  onClick={() => setIsMobileMenuOpen(false)}
                 >
-                  <AppleIcon className="h-4 w-4 shrink-0" />
-                  Download Notchi
-                </button>
-              </nav>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+                  {item.name}
+                </Link>
+              ))}
+              <div
+                className={`mt-2 flex items-center justify-between border-t px-4 py-3 pt-4 ${
+                  isScrolled ? "border-white/10" : "border-black/5"
+                }`}
+              >
+                <span
+                  className={`text-sm ${
+                    isScrolled ? "text-zinc-400" : "text-[#6E6E73]"
+                  }`}
+                >
+                  Sound effects
+                </span>
+                <ActivityBars
+                  active={soundActive}
+                  onClick={handleSoundToggle}
+                  dark={isScrolled}
+                />
+              </div>
+              <button
+                type="button"
+                className={`mt-3 flex w-full items-center justify-center gap-2 text-center ${
+                  isScrolled
+                    ? "rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#1D1D1F]"
+                    : "btn-blue"
+                }`}
+                onClick={handleMacDownload}
+              >
+                <AppleIcon className="h-4 w-4 shrink-0" />
+                Download Notchi
+              </button>
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

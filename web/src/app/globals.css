@@ -40,16 +40,20 @@
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Typography - Inter */
+/* Typography - Inter
+   overflow-x: clip (not hidden) so position: sticky / fixed keep working
+   while preventing mobile layout-viewport widening past the visual width. */
 html {
   font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 body {
   background: #FFFFFF;
   color: var(--color-ink);
+  overflow-x: clip;
 }
 
 /* ============================================
