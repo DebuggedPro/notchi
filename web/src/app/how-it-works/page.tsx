@@ -35,7 +35,7 @@ const steps = [
   {
     number: "01",
     title: "Download and install",
-    description: "Download Notchi-macOS.zip, unzip it, and move Notchi.app to your Applications folder.",
+    description: "Download Notchi.dmg, double-click to open it, and drag Notchi into Applications.",
     details: [
       "Right-click Notchi.app and choose Open to bypass Gatekeeper",
       "The app is ad-hoc signed and not notarized",
