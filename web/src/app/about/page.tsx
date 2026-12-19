@@ -156,16 +156,15 @@ export default function AboutPage() {
             >
               <p className="text-sm text-[#86868B] mb-4">Who built it</p>
               <h2 className="text-section-title mb-6">
-                Debugged Pro &<br />Nitin Kanish
+                Debugged Pro<br />Private Limited
               </h2>
               <p className="text-body mb-6">
-                Notchi is built by <strong>Debugged Pro</strong>, a full-stack AI and product engineering 
-                studio focused on thoughtful, craft-first native macOS and AI tools.
+                Notchi is built by <strong>Debugged Pro Private Limited</strong>, a full-stack AI and 
+                product engineering studio focused on thoughtful, craft-first native macOS and AI tools.
               </p>
               <p className="text-body mb-8">
-                Created by <strong>Nitin Kanish</strong>, who believes that great software should feel 
-                invisible — doing its job perfectly without demanding your attention. The notch was always 
-                prime real estate going to waste. Now it&apos;s not.
+                We believe that great software should feel invisible — doing its job perfectly without 
+                demanding your attention. The notch was always prime real estate going to waste. Now it&apos;s not.
               </p>
 
               <div className="flex flex-wrap gap-4">
@@ -209,16 +208,85 @@ export default function AboutPage() {
               className="flex justify-center"
             >
               <div className="relative">
-                <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-3xl p-12 text-center">
+                <div className="bg-gradient-to-br from-sky-50 via-blue-50 to-orange-50/40 backdrop-blur-sm rounded-3xl p-12 text-center shadow-sm border border-white/60">
                   <Image
                     src="/brand/notchi-symbol-primary.svg"
-                    alt="Debugged Pro"
+                    alt="Debugged Pro Private Limited"
                     width={120}
                     height={120}
                     className="w-28 h-28 mx-auto mb-6"
                   />
-                  <h3 className="text-2xl font-bold text-[#1D1D1F] mb-2">Debugged Pro</h3>
-                  <p className="text-[#6E6E73]">Full-Stack AI & Product Studio</p>
+                  <h3 className="text-2xl font-bold text-[#1D1D1F] mb-2">Debugged Pro Private Limited</h3>
+                  <p className="text-[#6E6E73]">Full-Stack AI & Product Engineering Studio</p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Product Creators Section */}
+      <section className="py-20 bg-[#F8F8FA]">
+        <div className="section-container">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-12"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">Product Creators</p>
+            <h2 className="text-section-title mb-4">
+              The minds behind Notchi.
+            </h2>
+            <p className="text-body">
+              Crafted with care by the team at Debugged Pro Private Limited.
+            </p>
+          </motion.div>
+
+          <div className="max-w-2xl mx-auto">
+            <motion.div
+              className="bg-gradient-to-br from-sky-50/80 via-white to-orange-50/50 backdrop-blur-sm rounded-3xl p-8 md:p-10 shadow-sm border border-white/60"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+            >
+              <div className="grid md:grid-cols-2 gap-8">
+                {/* Sheshank Jamwal */}
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-sky-100 to-blue-200 flex items-center justify-center mb-4 shadow-sm border-2 border-white">
+                    <span className="text-2xl font-bold text-sky-600">SJ</span>
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#1D1D1F] mb-1">Sheshank Jamwal</h3>
+                  <p className="text-sm text-[#6E6E73] mb-3">Product Creator</p>
+                  <div className="flex items-center gap-2 bg-white/80 rounded-full px-4 py-1.5 shadow-sm">
+                    <Image
+                      src="/icons/studio.png"
+                      alt=""
+                      width={16}
+                      height={16}
+                      className="w-4 h-4 object-contain"
+                    />
+                    <span className="text-xs text-[#86868B]">at Debugged Pro Private Limited</span>
+                  </div>
+                </div>
+
+                {/* Nitin Kanish */}
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-orange-100 to-amber-200 flex items-center justify-center mb-4 shadow-sm border-2 border-white">
+                    <span className="text-2xl font-bold text-orange-600">NK</span>
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#1D1D1F] mb-1">Nitin Kanish</h3>
+                  <p className="text-sm text-[#6E6E73] mb-3">Product Creator</p>
+                  <div className="flex items-center gap-2 bg-white/80 rounded-full px-4 py-1.5 shadow-sm">
+                    <Image
+                      src="/icons/studio.png"
+                      alt=""
+                      width={16}
+                      height={16}
+                      className="w-4 h-4 object-contain"
+                    />
+                    <span className="text-xs text-[#86868B]">at Debugged Pro Private Limited</span>
+                  </div>
                 </div>
               </div>
             </motion.div>
