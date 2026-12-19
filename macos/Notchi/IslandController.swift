@@ -245,29 +245,29 @@ final class IslandController: NSObject {
         h += 34 // segmented tab bar
         switch model.notchTab {
         case .today:
-            h += 220
+            h += 280
             if model.todayOverview.calendarAuthorized { h += 56 }
             if !model.todayOverview.meetings.isEmpty { h += 48 }
             if model.todayOverview.remindersAuthorized { h += CGFloat(min(4, model.todayOverview.reminders.count) * 22) }
             else { h += 36 }
         case .activity:
-            h += 48 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 34)
-            h += 28 + CGFloat(min(6, max(1, model.activityFeed.count)) * 28)
+            h += 170 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 34)
+            h += 28 + CGFloat(min(5, max(1, model.activityFeed.count)) * 28)
         case .ai:
-            h += 36 + CGFloat(min(5, max(1, model.aiAgents.count)) * 78)
+            h += 150 + CGFloat(min(5, max(1, model.aiAgents.count)) * 86)
         case .media:
-            h += model.hasTrack ? (model.showLyrics ? 220 : 168) : 90
+            h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
             if model.showOutputPicker { h += CGFloat(min(4, max(1, model.outputs.count)) * 24 + 20) }
-            h += 36
+            h += 40
         case .portal:
             h += 140
             if model.portalProgress != nil { h += 36 }
         case .settings:
-            h += 360
+            h += 380
         }
         h += 16 // bottom padding
-        let maxHeight = min(screen.visibleFrame.height * 0.72, 620)
-        let width: CGFloat = model.notchTab == .settings ? 520 : 470
+        let maxHeight = min(screen.visibleFrame.height * 0.72, 640)
+        let width: CGFloat = model.notchTab == .settings ? 520 : 480
         return CGSize(width: min(screen.frame.width - 40, width), height: min(maxHeight, max(220, h)))
     }
 
@@ -365,13 +365,40 @@ struct IslandView: View {
         model.islandExpanded ? 24 : 16
     }
 
+    private var chrome: Chrome {
+        Chrome.forAppearance(model.settings.data.appearance)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             if isActiveSurface || showSimulatedHousing {
                 NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
-                    .fill(Color.black)
+                    .fill(Color.clear)
+                    .background {
+                        ZStack {
+                            if chrome.useMaterial {
+                                LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+                            }
+                            chrome.panelFill
+                        }
+                        .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+                    }
                     .overlay {
                         if model.islandExpanded || model.hud != nil {
+                            NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(0.22),
+                                            Color.white.opacity(0.04),
+                                            Color.white.opacity(0.12)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 0.9
+                                )
+                        } else {
                             NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
                                 .stroke(Color.white.opacity(0.11), lineWidth: 0.75)
                         }
@@ -395,6 +422,7 @@ struct IslandView: View {
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.notchTab)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.islandExpanded)
+        .animation(.easeInOut(duration: 0.25), value: model.settings.data.appearance)
     }
 
     @ViewBuilder
@@ -666,8 +694,11 @@ struct IslandView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 9, weight: .bold))
+                        // Settings uses label only — header already has the gear.
+                        if tab.showsSymbolInTabBar {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 9, weight: .bold))
+                        }
                         Text(tab.shortTitle)
                             .font(.system(size: 10, weight: .semibold))
                     }

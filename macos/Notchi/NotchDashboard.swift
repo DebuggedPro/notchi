@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import SwiftUI
 
 // MARK: - Shared notch chrome
@@ -55,13 +56,31 @@ struct NotchSectionLabel: View {
     }
 }
 
+private enum NotchPalette {
+    static let blue = Color(red: 0.35, green: 0.72, blue: 1.0)
+    static let green = Color(red: 0.32, green: 0.88, blue: 0.55)
+    static let orange = Color(red: 1.0, green: 0.62, blue: 0.28)
+    static let purple = Color(red: 0.72, green: 0.55, blue: 1.0)
+    static let pink = Color(red: 0.98, green: 0.42, blue: 0.62)
+    static let cyan = Color(red: 0.35, green: 0.92, blue: 0.95)
+}
+
 // MARK: - Today
 
 struct NotchTodayTab: View {
     @ObservedObject var model: AppModel
+    @State private var selectedSlice: String?
+
+    private struct DaySlice: Identifiable {
+        var id: String
+        var label: String
+        var hours: Double
+        var color: Color
+    }
 
     var body: some View {
         let overview = model.todayOverview
+        let slices = daySlices(overview)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -77,18 +96,67 @@ struct NotchTodayTab: View {
                 workloadBadge(overview.workload)
             }
 
-            HStack(spacing: 6) {
-                if model.settings.data.showWeather, model.weatherText != "--" {
-                    metaChip(symbol: model.weatherSymbol, text: model.weatherText)
+            // Interactive day-breakdown donut + 24h timeline (replaces duplicate weather/battery pills).
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    Chart(slices) { slice in
+                        SectorMark(
+                            angle: .value("Hours", max(slice.hours, 0.05)),
+                            innerRadius: .ratio(0.58),
+                            angularInset: 2
+                        )
+                        .cornerRadius(5)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [slice.color, slice.color.opacity(0.55)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .opacity(selectedSlice == nil || selectedSlice == slice.id ? 1 : 0.35)
+                    }
+                    .chartLegend(.hidden)
+                    .frame(width: 108, height: 108)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            if let current = selectedSlice,
+                               let index = slices.firstIndex(where: { $0.id == current }) {
+                                selectedSlice = slices[(index + 1) % slices.count].id
+                            } else {
+                                selectedSlice = slices.first?.id
+                            }
+                        }
+                    }
+
+                    VStack(spacing: 1) {
+                        Text(selectedSlice.flatMap { id in slices.first(where: { $0.id == id })?.label } ?? overview.workload.title)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                        Text("\(overview.meetingCount) mtg")
+                            .font(.system(size: 9.5, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
                 }
-                if model.settings.data.showBattery, let pct = model.batteryPercent {
-                    metaChip(symbol: model.charging ? "bolt.fill" : "battery.75", text: "\(pct)%")
+
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(slices) { slice in
+                        HStack(spacing: 6) {
+                            Circle().fill(slice.color).frame(width: 7, height: 7)
+                            Text(slice.label)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.8))
+                            Spacer()
+                            Text(formatHours(slice.hours))
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                    }
+                    dayProgressTimeline(overview)
                 }
-                if model.pendingActivityCount > 0 {
-                    metaChip(symbol: "bell.fill", text: "\(model.pendingActivityCount)")
-                }
-                Spacer()
             }
+            .padding(10)
+            .frostedGlassCard(radius: 14)
 
             if !overview.calendarAuthorized {
                 HStack {
@@ -101,7 +169,7 @@ struct NotchTodayTab: View {
                     }
                 }
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.06)))
+                .frostedGlassCard(radius: 12)
             } else if let next = overview.nextMeeting {
                 nextMeetingCard(next)
             } else {
@@ -179,6 +247,45 @@ struct NotchTodayTab: View {
         }
     }
 
+    private func daySlices(_ overview: TodayOverview) -> [DaySlice] {
+        let booked = max(0.05, overview.bookedHours)
+        let focus = max(0.05, overview.focusHoursLeft)
+        let elapsed = max(0.05, Self.elapsedDayHours())
+        return [
+            DaySlice(id: "booked", label: "Booked", hours: booked, color: NotchPalette.blue),
+            DaySlice(id: "focus", label: "Focus left", hours: focus, color: NotchPalette.green),
+            DaySlice(id: "elapsed", label: "Elapsed", hours: elapsed, color: NotchPalette.purple.opacity(0.85))
+        ]
+    }
+
+    private func dayProgressTimeline(_ overview: TodayOverview) -> some View {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("24-hour progress")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.4))
+            Chart {
+                ForEach(0..<24, id: \.self) { h in
+                    let meetingHere = overview.meetings.contains {
+                        !$0.isAllDay && Calendar.current.component(.hour, from: $0.start) == h
+                    }
+                    BarMark(
+                        x: .value("Hour", h),
+                        y: .value("Block", meetingHere ? 1.0 : 0.22)
+                    )
+                    .foregroundStyle(meetingHere ? NotchPalette.blue : Color.white.opacity(0.12))
+                    .cornerRadius(2)
+                }
+                RuleMark(x: .value("Now", hour))
+                    .foregroundStyle(NotchPalette.orange)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 28)
+        }
+    }
+
     private func nextMeetingCard(_ meeting: TodayMeeting) -> some View {
         let minutes = Int(meeting.start.timeIntervalSinceNow / 60)
         let countdown = minutes <= 0 ? "Now" : "In \(minutes)m"
@@ -211,7 +318,7 @@ struct NotchTodayTab: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08)))
+        .frostedGlassCard(radius: 12)
     }
 
     private func meetingRow(_ meeting: TodayMeeting) -> some View {
@@ -242,17 +349,6 @@ struct NotchTodayTab: View {
             .background(Capsule().fill(workloadColor(level).opacity(0.85)))
     }
 
-    private func metaChip(symbol: String, text: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 9))
-            Text(text).font(.system(size: 10.5, weight: .medium, design: .rounded))
-        }
-        .foregroundStyle(.white.opacity(0.8))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(.white.opacity(0.08)))
-    }
-
     private func timeRange(_ meeting: TodayMeeting) -> String {
         "\(TimeFormat.lockTime(meeting.start)) – \(TimeFormat.lockTime(meeting.end))"
     }
@@ -265,12 +361,26 @@ struct NotchTodayTab: View {
         }
     }
 
+    private func formatHours(_ hours: Double) -> String {
+        let totalMinutes = Int((hours * 60).rounded())
+        let h = totalMinutes / 60
+        let m = totalMinutes % 60
+        if h == 0 { return "\(m)m" }
+        if m == 0 { return "\(h)h" }
+        return "\(h)h \(m)m"
+    }
+
+    private static func elapsedDayHours(now: Date = Date()) -> Double {
+        let start = Calendar.current.startOfDay(for: now)
+        return max(0, now.timeIntervalSince(start) / 3600)
+    }
+
     private func tint(_ name: String) -> Color {
         switch name {
-        case "pink": return Color(red: 0.98, green: 0.42, blue: 0.62)
+        case "pink": return NotchPalette.pink
         case "orange": return .orange
-        case "blue": return Color(red: 0.45, green: 0.78, blue: 1.0)
-        case "purple": return Color(red: 0.72, green: 0.55, blue: 1.0)
+        case "blue": return NotchPalette.blue
+        case "purple": return NotchPalette.purple
         case "green": return .green
         case "red": return Color(red: 0.95, green: 0.35, blue: 0.35)
         default: return .white.opacity(0.8)
@@ -282,12 +392,23 @@ struct NotchTodayTab: View {
 
 struct NotchActivityTab: View {
     @ObservedObject var model: AppModel
+    @State private var selectedApp: String?
+
+    private struct ShareSlice: Identifiable {
+        var id: String
+        var name: String
+        var value: Double
+        var color: Color
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                NotchSectionLabel(text: "Top CPU apps")
+                NotchSectionLabel(text: "Live CPU")
                 Spacer()
+                Text(String(format: "%.0f%% · Mem %.0f%%", model.cpu, model.memoryPressurePercent))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.7))
                 if model.cpuSpike {
                     HStack(spacing: 4) {
                         Circle().fill(Color.orange).frame(width: 6, height: 6)
@@ -296,6 +417,58 @@ struct NotchActivityTab: View {
                             .foregroundStyle(.orange)
                     }
                 }
+            }
+
+            cpuSparkline
+                .frame(height: 72)
+                .padding(8)
+                .frostedGlassCard(radius: 12)
+
+            if !model.topCPUApps.isEmpty {
+                HStack(alignment: .center, spacing: 10) {
+                    Chart(shareSlices) { slice in
+                        SectorMark(
+                            angle: .value("Share", max(slice.value, 0.1)),
+                            innerRadius: .ratio(0.55),
+                            angularInset: 2
+                        )
+                        .cornerRadius(4)
+                        .foregroundStyle(slice.color)
+                        .opacity(selectedApp == nil || selectedApp == slice.id ? 1 : 0.35)
+                    }
+                    .chartLegend(.hidden)
+                    .frame(width: 88, height: 88)
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            let slices = shareSlices
+                            if let current = selectedApp,
+                               let index = slices.firstIndex(where: { $0.id == current }) {
+                                selectedApp = slices[(index + 1) % slices.count].id
+                            } else {
+                                selectedApp = slices.first?.id
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        NotchSectionLabel(text: "Top apps")
+                        ForEach(model.topCPUApps.prefix(4)) { app in
+                            HStack(spacing: 6) {
+                                NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 14)
+                                Text(app.name)
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(String(format: "%.0f%%", app.cpuPercent))
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.55))
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+                .frostedGlassCard(radius: 12)
             }
 
             if model.topCPUApps.isEmpty {
@@ -314,7 +487,7 @@ struct NotchActivityTab: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             } else {
-                ForEach(model.activityFeed.prefix(7)) { item in
+                ForEach(model.activityFeed.prefix(5)) { item in
                     HStack(spacing: 8) {
                         Image(systemName: item.symbol)
                             .font(.system(size: 11, weight: .semibold))
@@ -338,6 +511,67 @@ struct NotchActivityTab: View {
                 }
             }
         }
+    }
+
+    private var shareSlices: [ShareSlice] {
+        let colors: [Color] = [NotchPalette.blue, NotchPalette.green, NotchPalette.orange, NotchPalette.purple, NotchPalette.pink, NotchPalette.cyan]
+        return model.topCPUApps.prefix(5).enumerated().map { index, app in
+            ShareSlice(
+                id: "\(app.id)",
+                name: app.name,
+                value: max(app.cpuPercent, app.memoryMB / 50),
+                color: colors[index % colors.count]
+            )
+        }
+    }
+
+    private var cpuSparkline: some View {
+        let history = model.cpuHistory
+        return Chart {
+            ForEach(history) { sample in
+                AreaMark(
+                    x: .value("Time", sample.date),
+                    y: .value("CPU", sample.cpuPercent)
+                )
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [NotchPalette.blue.opacity(0.45), NotchPalette.blue.opacity(0.02)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                LineMark(
+                    x: .value("Time", sample.date),
+                    y: .value("CPU", sample.cpuPercent)
+                )
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(NotchPalette.blue)
+                .lineStyle(StrokeStyle(lineWidth: 1.8))
+            }
+            if let last = history.last {
+                PointMark(
+                    x: .value("Time", last.date),
+                    y: .value("CPU", last.cpuPercent)
+                )
+                .foregroundStyle(.white)
+                .symbolSize(36)
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 50, 100]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.white.opacity(0.08))
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text("\(Int(number))")
+                            .font(.system(size: 8))
+                            .foregroundStyle(.white.opacity(0.35))
+                    }
+                }
+            }
+        }
+        .chartYScale(domain: 0...100)
     }
 
     private func cpuRow(_ app: TopCPUApp) -> some View {
@@ -371,11 +605,12 @@ struct NotchActivityTab: View {
             Button {
                 AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.id)
             } label: {
-                Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(.white.opacity(0.1)))
+                Text("Switch")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(.white.opacity(0.12)))
             }
             .buttonStyle(.plain)
             .help("Switch to App")
@@ -383,11 +618,12 @@ struct NotchActivityTab: View {
             Button {
                 AppIconLookup.quit(bundleIdentifier: app.bundleIdentifier, pid: app.id)
             } label: {
-                Image(systemName: "xmark")
+                Text("Quit")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white.opacity(0.65))
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(.white.opacity(0.08)))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(.white.opacity(0.08)))
             }
             .buttonStyle(.plain)
             .help("Quit")
@@ -408,8 +644,46 @@ struct NotchAITab: View {
                 if !model.activeAIAgents.isEmpty {
                     Text("\(model.activeAIAgents.count) live")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color(red: 0.72, green: 0.55, blue: 1.0))
+                        .foregroundStyle(NotchPalette.purple)
                 }
+            }
+
+            AIOrbitalVisual(
+                active: !model.activeAIAgents.isEmpty,
+                intensity: max(0.15, model.activeAIAgents.map(\.cpuPercent).reduce(0, +) / 40)
+            )
+            .frame(height: 96)
+            .frostedGlassCard(radius: 14)
+
+            if !model.aiAgents.isEmpty {
+                Chart(model.aiAgents.prefix(6)) { agent in
+                    BarMark(
+                        x: .value("CPU", max(agent.cpuPercent, 0.5)),
+                        y: .value("Agent", agent.name)
+                    )
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [NotchPalette.purple, NotchPalette.blue],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .cornerRadius(4)
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                        AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
+                        AxisValueLabel().foregroundStyle(Color.white.opacity(0.4))
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel().foregroundStyle(Color.white.opacity(0.7))
+                    }
+                }
+                .frame(height: CGFloat(min(6, max(1, model.aiAgents.count)) * 26 + 8))
+                .padding(8)
+                .frostedGlassCard(radius: 12)
             }
 
             if model.aiAgents.isEmpty {
@@ -443,7 +717,7 @@ struct NotchAITab: View {
                         .foregroundStyle(.white)
                     Text(agent.state)
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(agent.working ? Color(red: 0.72, green: 0.55, blue: 1.0) : .white.opacity(0.45))
+                        .foregroundStyle(agent.working ? NotchPalette.purple : .white.opacity(0.45))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(.white.opacity(0.08)))
@@ -454,6 +728,20 @@ struct NotchAITab: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.62))
                         .lineLimit(2)
+                }
+                if !agent.ollamaModels.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(agent.ollamaModels) { modelInfo in
+                                Text("\(modelInfo.name) · \(modelInfo.sizeLabel)")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(Capsule().fill(NotchPalette.cyan.opacity(0.22)))
+                            }
+                        }
+                    }
                 }
                 Text(agent.tokenSummary)
                     .font(.system(size: 10.5, design: .rounded))
@@ -475,7 +763,41 @@ struct NotchAITab: View {
             .buttonStyle(.plain)
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.06)))
+        .frostedGlassCard(radius: 12)
+    }
+}
+
+struct AIOrbitalVisual: View {
+    var active: Bool
+    var intensity: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let speed = active ? (0.6 + intensity * 1.4) : 0.18
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                for ring in 0..<3 {
+                    let radius = 18 + CGFloat(ring) * 14
+                    var path = Path()
+                    path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+                    context.stroke(
+                        path,
+                        with: .color(NotchPalette.purple.opacity(0.18 + Double(ring) * 0.08)),
+                        lineWidth: 1.2
+                    )
+                    let angle = t * speed * (ring % 2 == 0 ? 1 : -1) + Double(ring)
+                    let x = center.x + cos(angle) * radius
+                    let y = center.y + sin(angle) * radius * 0.55
+                    let glow = Path(ellipseIn: CGRect(x: x - 3.5, y: y - 3.5, width: 7, height: 7))
+                    context.fill(glow, with: .color(NotchPalette.cyan.opacity(0.85)))
+                }
+                let core = Path(ellipseIn: CGRect(x: center.x - 8, y: center.y - 8, width: 16, height: 16))
+                context.fill(core, with: .color(NotchPalette.purple.opacity(active ? 0.55 : 0.25)))
+            }
+            .rotation3DEffect(.degrees(sin(t * speed) * 12), axis: (x: 1, y: 0.2, z: 0), perspective: 0.45)
+            .rotation3DEffect(.degrees(t * speed * 8), axis: (x: 0.1, y: 1, z: 0), perspective: 0.45)
+        }
     }
 }
 
@@ -488,6 +810,7 @@ struct NotchMediaTab: View {
         VStack(alignment: .leading, spacing: 10) {
             if model.hasTrack {
                 PlayerCard(model: model, style: .island)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "music.note")
@@ -516,7 +839,7 @@ struct NotchMediaTab: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.07)))
+                .frostedGlassCard(radius: 14)
             }
 
             if model.showOutputPicker {
@@ -539,7 +862,7 @@ struct NotchMediaTab: View {
                     }
                 }
                 .padding(6)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08)))
+                .frostedGlassCard(radius: 12)
             }
 
             HStack(spacing: 6) {
@@ -565,6 +888,7 @@ struct NotchMediaTab: View {
                 .buttonStyle(.plain)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -636,5 +960,7 @@ struct NotchSettingsTab: View {
 
     var body: some View {
         SettingsView(model: model, settings: settings, embedded: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
     }
 }

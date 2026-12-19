@@ -32,7 +32,7 @@ struct SettingsView: View {
     private var embeddedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
+                HStack(spacing: 6) {
                     ForEach(SettingsPage.allCases) { page in
                         Button {
                             model.page = page
@@ -43,23 +43,29 @@ struct SettingsView: View {
                                     .font(.system(size: 9, weight: .semibold))
                                 Text(page.title)
                                     .font(.system(size: 10, weight: .semibold))
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                             .foregroundStyle(model.page == page ? .white : .white.opacity(0.55))
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5)
                             .background(Capsule().fill(model.page == page ? .white.opacity(0.16) : .white.opacity(0.05)))
                         }
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(.trailing, 8)
             }
-            .frame(height: 28)
+            .frame(maxWidth: .infinity)
+            .frame(height: 30)
 
             detail
                 .font(.system(size: 12))
                 .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
     }
 
     private var sidebar: some View {
@@ -161,7 +167,16 @@ struct SettingsView: View {
     private var general: some View {
         form("General", symbol: "gearshape") {
             toggle("Launch at login", $settings.data.launchAtLogin) { model.system.refreshLoginItem() }
-            picker("Appearance", selection: $settings.data.appearance) { Text($0.title).tag($0) }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Appearance").font(embedded ? .subheadline.weight(.semibold) : .headline)
+                Picker("Appearance", selection: $settings.data.appearance) {
+                    ForEach(AppearanceKind.notchChoices) { kind in
+                        Text(kind.title).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
             toggle("Simulate notch", $settings.data.simulateNotch)
             toggle("Hover notch to open", $settings.data.notchHoverToOpen)
             Picker("Display", selection: $settings.data.displayID) {
@@ -203,7 +218,9 @@ struct SettingsView: View {
                 }
             }
             picker("Left button", selection: $settings.data.leftSlot) { Text($0.title).tag($0) }
-            PlayerCard(model: model, style: .menu).frame(maxWidth: 420)
+            PlayerCard(model: model, style: .menu)
+                .frame(maxWidth: embedded ? .infinity : 420)
+                .clipped()
             toggle("Syllable timing", $settings.data.syllableTiming)
             HStack {
                 Button("Repeat: \(settings.data.repeatMode.rawValue)") { model.player.cycleRepeat() }
@@ -667,6 +684,8 @@ struct SettingsView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, embedded ? 8 : 0)
+        .clipped()
     }
 
     private func toggle(_ title: String, _ binding: Binding<Bool>, action: (() -> Void)? = nil) -> some View {

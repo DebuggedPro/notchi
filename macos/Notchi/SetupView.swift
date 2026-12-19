@@ -33,7 +33,7 @@ struct SetupView: View {
             case 1:
                 Text("Three looks").font(.title2.bold())
                 Picker("Appearance", selection: $settings.data.appearance) {
-                    ForEach(AppearanceKind.allCases) { Text($0.title).tag($0) }
+                    ForEach(AppearanceKind.notchChoices) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 PlayerCard(model: model, style: .menu)
