@@ -158,7 +158,7 @@ export default function Home() {
               transition={{ delay: 0.32, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
               <BadgeMascot />
-              <span>v0.1.10 now available</span>
+              <span>v0.1.11 now available</span>
             </motion.div>
 
             {/* 0.46s — hero headline */}
