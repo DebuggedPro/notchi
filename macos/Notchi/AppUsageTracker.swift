@@ -71,6 +71,14 @@ struct AppUsageDayPoint: Identifiable, Equatable {
     var totalSeconds: Double { secondsByCategory.values.reduce(0, +) }
 }
 
+/// Category share slice. Stored as an array of structs so snapshot Equatable can synthesize
+/// (Swift does not treat arrays of tuples as Equatable).
+struct CategoryDuration: Equatable, Identifiable {
+    var id: String { category.rawValue }
+    var category: AppCategory
+    var percent: Double
+}
+
 struct AppUsageSummaryRow: Identifiable, Equatable {
     var id: String
     var name: String
@@ -107,7 +115,7 @@ struct AppUsageDaySnapshot: Equatable {
     var hourly: [AppUsageHourPoint] = []
     var totalActiveSeconds: Double = 0
     var totalRunningSeconds: Double = 0
-    var topCategoryShare: [(AppCategory, Double)] = []
+    var topCategoryShare: [CategoryDuration] = []
 }
 
 struct AppUsageWeekSnapshot: Equatable {
@@ -115,7 +123,7 @@ struct AppUsageWeekSnapshot: Equatable {
     var daily: [AppUsageDayPoint] = []
     var totalActiveSeconds: Double = 0
     var totalRunningSeconds: Double = 0
-    var topCategoryShare: [(AppCategory, Double)] = []
+    var topCategoryShare: [CategoryDuration] = []
 }
 
 // MARK: - Duration formatting
@@ -490,8 +498,8 @@ final class AppUsageTracker {
         }
 
         let share = categoryTotals
-            .map { ($0.key, $0.value / denom * 100) }
-            .sorted { $0.1 > $1.1 }
+            .map { CategoryDuration(category: $0.key, percent: $0.value / denom * 100) }
+            .sorted { $0.percent > $1.percent }
 
         return AppUsageDaySnapshot(
             rows: Array(rows.prefix(12)),
@@ -579,8 +587,8 @@ final class AppUsageTracker {
         }
 
         let share = categoryTotals
-            .map { ($0.key, $0.value / denom * 100) }
-            .sorted { $0.1 > $1.1 }
+            .map { CategoryDuration(category: $0.key, percent: $0.value / denom * 100) }
+            .sorted { $0.percent > $1.percent }
 
         return AppUsageWeekSnapshot(
             rows: Array(rows.prefix(12)),

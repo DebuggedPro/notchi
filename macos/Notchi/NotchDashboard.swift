@@ -681,12 +681,12 @@ struct NotchActivityTab: View {
                     }
                     Spacer()
                     if let top = snap.topCategoryShare.first {
-                        Text("\(top.0.shortTitle) \(Int(top.1))%")
+                        Text("\(top.category.shortTitle) \(Int(top.percent))%")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(NotchPalette.category(top.0))
+                            .foregroundStyle(NotchPalette.category(top.category))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Capsule().fill(NotchPalette.category(top.0).opacity(0.16)))
+                            .background(Capsule().fill(NotchPalette.category(top.category).opacity(0.16)))
                     }
                 }
 
