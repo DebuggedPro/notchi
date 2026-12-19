@@ -11,11 +11,12 @@ APP_BUNDLE="$APP_NAME.app"
 
 cd "$ROOT_DIR"
 
-echo "==> Building $APP_NAME.app (Release, ad-hoc signed)..."
+echo "==> Building $APP_NAME.app (Release)..."
 xcodebuild \
     -workspace Notchi.xcworkspace \
     -scheme Notchi \
     -configuration Release \
+    -destination 'generic/platform=macOS' \
     -derivedDataPath "$BUILD_DIR/DerivedData" \
     CODE_SIGN_IDENTITY="-" \
     CODE_SIGNING_REQUIRED=NO \
@@ -44,6 +45,10 @@ mkdir -p "$DIST_DIR"
 
 echo "==> Preparing DMG staging folder..."
 cp -R "$BUILT_APP" "$STAGING_DIR/$APP_BUNDLE"
+
+echo "==> Ad-hoc signing $APP_BUNDLE..."
+codesign --force --deep --sign - "$STAGING_DIR/$APP_BUNDLE"
+
 ln -s /Applications "$STAGING_DIR/Applications"
 
 echo "==> Creating $APP_NAME.dmg..."
