@@ -39,7 +39,7 @@ enum KeychainStore {
 }
 
 enum PasswordVault {
-    private static let service = "com.nitinkanish.notchi.lock"
+    private static let service = "com.debuggedpro.notchi.lock"
     private static let iterations = 120_000
 
     struct Record: Codable {

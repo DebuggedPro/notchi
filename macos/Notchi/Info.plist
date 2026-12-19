@@ -26,7 +26,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.nitinkanish.notchi.pair</string>
+			<string>com.debuggedpro.notchi.pair</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>notchi</string>

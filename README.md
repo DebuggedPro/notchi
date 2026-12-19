@@ -1,45 +1,142 @@
 # Notchi
 
-A macOS notch dashboard, corner-gesture controller, and local iOS file-transfer companion (`Notchi Portal`) built with SwiftUI, AppKit, and Network.framework.
+**Notchi** is a macOS app that turns the MacBook notch into a live dashboard, adds trackpad and mouse **corner gestures** for closing tabs, windows, and apps, and pairs with the **Notchi Portal** iPhone app for direct local file transfer.
+
+Built with SwiftUI, AppKit, and Network.framework. The Mac app's bundle identifier is `com.debuggedpro.notchi`, and the iPhone companion's is `com.debuggedpro.notchi.portal`.
+
+## Download
+
+**[⬇ Download Notchi for macOS (Notchi-macOS.zip, v0.1.0)](https://github.com/DebuggedPro/notchi/releases/download/v0.1.0/Notchi-macOS.zip)**
+
+All releases: [github.com/DebuggedPro/notchi/releases/latest](https://github.com/DebuggedPro/notchi/releases/latest)
+
+### Install
+
+1. Download `Notchi-macOS.zip` and double-click it to unzip `Notchi.app`.
+2. Move `Notchi.app` into `/Applications` and open it.
+3. The build is ad-hoc signed and not notarized. If macOS says it cannot verify the app, right-click `Notchi.app`, choose **Open**, then confirm **Open**.
+4. For corner gestures that close tabs or windows, minimize windows, or dismiss dialogs, open **Settings → Gestures → Open Accessibility Settings** and turn on **Notchi** under **Privacy & Security → Accessibility**. Quitting or hiding apps does not need this permission.
+5. On first launch, a short **Welcome to Notchi** setup appears.
+
+Requires a Mac running macOS 14 or later. The notch layout is designed for MacBooks with a hardware notch; on other displays the bar sits at the top center of the screen.
+
+## Screenshots
+
+| Collapsed notch bar | Expanded notch dashboard |
+| --- | --- |
+| ![Notchi collapsed notch bar](docs/screenshots/notchi-notch-collapsed.png) | ![Notchi expanded notch dashboard](docs/screenshots/notchi-notch-expanded.png) |
+| The notch bar joins the MacBook camera cutout and shows the app name and battery. | Hover or click the notch to open media controls, quick timers, battery, and live activities. |
+
+| Corner Gestures settings | Media settings |
+| --- | --- |
+| ![Notchi Corner Gestures settings](docs/screenshots/notchi-settings-gestures.png) | ![Notchi Media settings](docs/screenshots/notchi-settings-media.png) |
+| Turn corner gestures on or off, pick trigger methods, and choose the action for each corner. | Choose the music source, the player's left button, lyrics, and the per-app equalizer. |
+
+<p align="center">
+  <img src="docs/screenshots/notchi-welcome.png" alt="Notchi welcome screen" width="320"><br>
+  <em>First-launch welcome screen.</em>
+</p>
 
 ## Features
 
-- **Hardware-Notch Dynamic Island**: Anchored flush at the top edge of the display (`Y = 0`), seamlessly joining the MacBook camera cutout. Hover or click to expand into a dashboard with Now Playing controls, audio output switcher, battery, weather, Focus status, live activities, and quick timers.
-- **Corner Trackpad & Mouse Gestures**: Trigger actions from any of the four screen corners using a two-finger trackpad swipe, mouse wheel scroll, middle-click, or Option-click. Moving the pointer into a corner alone does not fire an action. Defaults include closing the current tab (top-left), closing the front window (top-right), quitting the front app normally (bottom-left), and dismissing dialogs/notifications (bottom-right), plus configurable actions including quitting a specific app. Feedback appears in the notch HUD.
-- **Now Playing, Lyrics & Per-App EQ**: Integrates with Apple Music and Spotify, displays synced/plain lyrics, waveform scrubber, audio output selection, and per-app 5-band equalizer curves.
-- **Notchi Portal (iOS to Mac)**: Direct peer-to-peer local network file transfer over Bonjour (`_notchi._tcp`) paired via QR code (`notchi://pair?...`). Incoming files save to `~/Downloads/Notchi Portal` with duplicate-content checks so re-sent photos are not duplicated.
-- **Lock Screen Overlay & Face Unlock**: Optional custom lock screen overlay with Touch ID, password (Keychain `com.nitinkanish.notchi.lock`), and local Vision feature-print face unlock (Keychain `com.nitinkanish.notchi.face`).
-- **Live Activities & System Monitors**: Battery/charging indicators, volume/brightness HUDs, AirPods status (plus optional `Notchi AirPods Mode` Shortcut trigger), Focus, weather (Open-Meteo), and local agent activity indicators.
+### 1. Notch Bar and Expanded Dashboard
+- **Joined to the hardware notch**: one black shape anchored flush with the top edge of the screen, with curved "ears" that blend into the notch.
+- **Collapsed bar**: shows the app name, Mac battery, and current activity on either side of the camera cutout.
+- **Open by hover or click**: hover over the notch (optional) or click it to expand; click outside to collapse.
+- **Media in the notch**: current track or "Nothing Playing", output device, play/pause, and volume.
+- **Status at a glance**: battery percentage, weather, and Focus.
+- **Quick timers**: `+1m`, `+5m`, and `+15m` buttons start a countdown timer from the notch.
+- **Live activities**: music, timers, AirPods, Portal transfers, and coding-assistant status appear as small items in the notch.
+- **Lock button**: lock the screen overlay from the notch.
+- **Gesture feedback**: when a corner gesture runs, the notch briefly shows which action was triggered.
+
+### 2. Trackpad and Mouse Corner Gestures
+- **Corner detection**: the pointer must be inside a screen corner. Moving the pointer into a corner does **not** trigger anything by itself.
+- **Trigger methods** (each can be turned on or off):
+  - Two-finger trackpad swipe or mouse scroll wheel while in a corner
+  - Mouse middle-click or `⌥ Option` + left-click while in a corner
+- **Adjustable**: corner zone size and swipe threshold sliders.
+- **Customizable actions per corner**: Disabled, Close Current Tab (⌘W), Close Front Window, Quit Front App (Graceful), Dismiss Dialog / Notification, Quit Specific App…, Hide Front App (⌘H), Minimize Front Window, Toggle Notch Bar, and Lock Screen.
+- **Safe quitting**: quitting an app is a normal quit, so the app can still ask about unsaved changes. Notchi never force-quits.
+- **Reset Defaults** restores the default mapping.
+
+| Corner | Default action |
+| --- | --- |
+| Top-Left | Close Current Tab (⌘W) |
+| Top-Right | Close Front Window |
+| Bottom-Left | Quit Front App (Graceful) |
+| Bottom-Right | Dismiss Dialog / Notification |
+
+### 3. Media Player, Lyrics, and Equalizer
+- **Now Playing** from Apple Music and Spotify, with automatic source selection.
+- **Player card** with artwork, scrubber, waveform, shuffle, repeat, and output selection.
+- **Lyrics** with optional syllable timing.
+- **Left button** on the player can be set to None, Lyrics, Output, Repeat, or Equalizer.
+- **Per-app 5-band equalizer** with saved curves per app and an in-app preview. An experimental system-wide per-app route is available and off by default.
+- **Motion artwork**: Ken Burns style motion on album art, with an optional local video folder.
+
+### 4. Notchi Portal (iPhone ↔ Mac)
+- **Direct local transfer** of photos, videos, and files between the iPhone and the Mac over the local network or peer-to-peer, discovered with Bonjour (`_notchi._tcp`). Nothing is uploaded to a server.
+- **QR pairing**: the Mac shows a pairing code (`notchi://pair?...`) that the iPhone scans with its camera, or the link can be pasted. The Mac asks before a new phone can connect.
+- **Received files** are saved to `~/Downloads/Notchi Portal`.
+- **Duplicate prevention**: incoming files are checked with SHA-256, so a photo that is already in the folder is not saved again as a copy.
+- **Clipboard sharing** (optional): share clipboard text and images between the iPhone and the Mac.
+- **Paired devices** can be forgotten from Portal settings.
+
+### 5. Lock Screen Overlay and Face Unlock
+- **Custom lock screen overlay** with a clock and widgets.
+- **Unlock** with Touch ID, a password stored as a PBKDF2-SHA256 hash in the Keychain (`com.debuggedpro.notchi.lock`), or local Face ID using the Mac camera.
+- **Face data** is stored only on the Mac as a Vision feature print in the Keychain (`com.debuggedpro.notchi.face`) and can be deleted.
+
+### 6. System Overlays and Live Activities
+- **Battery**: charging, low battery, and Low Power Mode indicators with optional notifications.
+- **Volume and brightness** indicators in the notch.
+- **AirPods**: name and battery (best effort), plus a saved listening-mode choice that runs a Shortcut named `Notchi AirPods Mode` if you create one.
+- **Weather** from Open-Meteo using an approximate location or a city you choose, and **Focus** status.
+- **Clock timers** that ring, pulse, and play haptics until dismissed.
+- **Coding assistants**: Claude Code and Codex activity and token counts read from local files.
+- **Menu bar panel**: a glass panel with now playing, outputs, activities, Portal, equalizer, Lock, Settings, and Quit.
+
+### 7. Settings, Search, and Diagnostics
+- **Settings pages**: General, Media, Portal, Gestures, Sensory, Battery, Focus, Weather, Lock Screen, Face ID, Accessories, License, Update, and Diagnostics.
+- **Settings search** jumps to the matching page.
+- **Appearances**: Liquid Glass, Light, and Dark.
+- **Diagnostics**: copy a diagnostics report to the clipboard.
+- **Updates**: optional check against an HTTPS manifest URL you provide; no update server is contacted by default.
 
 ## Repository Structure
 
 | Path | Description |
 | --- | --- |
-| `Notchi.xcworkspace` | Xcode workspace tying together the macOS app, iOS companion, and shared Swift package |
-| `macos/Notchi/` | macOS menu-bar and notch app (`com.nitinkanish.notchi`) |
-| `ios/Portal/` | iOS `Notchi Portal` companion app (`com.nitinkanish.notchi.portal`) |
-| `Shared/` | `NotchiShared` Swift package (`NotchCore` and `PortalLink`) + unit tests |
+| `Notchi.xcworkspace` | Xcode workspace with the macOS app, the iOS companion, and the shared Swift package |
+| `macos/Notchi/` | macOS menu bar and notch app (`com.debuggedpro.notchi`) |
+| `ios/Portal/` | iOS **Notchi Portal** companion app (`com.debuggedpro.notchi.portal`) |
+| `Shared/` | `NotchiShared` Swift package (`NotchCore` and `PortalLink`) and unit tests |
+| `docs/screenshots/` | Screenshots used in this README |
 | `scripts/` | Utility scripts such as icon generation (`scripts/make-icons.py`) |
 
-## Building & Testing
+## Building from Source
 
-### Shared Package Tests
+### Shared package tests
 ```bash
 swift test --package-path Shared
 ```
 
-### macOS App (`Notchi`)
+### macOS app (Notchi)
 ```bash
-xcodebuild -workspace Notchi.xcworkspace -scheme Notchi -configuration Debug build
+xcodebuild -workspace Notchi.xcworkspace -scheme Notchi -configuration Release build
 ```
 
-### iOS Companion (`Notchi Portal`)
+### iOS companion (Notchi Portal)
 ```bash
 xcodebuild -workspace Notchi.xcworkspace -scheme Portal -configuration Debug -destination 'generic/platform=iOS Simulator' build
 ```
 
-## Permissions & Notes
+## Permissions and Notes
 
-- **Accessibility**: Required for corner gestures that close tabs/windows, minimize windows, or dismiss dialogs. Quitting an app does not require Accessibility permission.
-- **Local Network & Camera**: Used by `Notchi Portal` for Bonjour discovery (`_notchi._tcp`) and QR pairing (`notchi://pair?...`), and by Face Unlock on macOS.
-- **AirPods Listening Mode**: macOS does not provide a public API to switch ANC/Transparency modes; Notchi saves the preference and invokes a Shortcut named `Notchi AirPods Mode` if present.
+- **Accessibility**: needed for corner gestures that close tabs or windows, minimize windows, or dismiss dialogs. Quitting or hiding an app does not need it.
+- **Local Network and Camera**: used by Notchi Portal for Bonjour discovery and QR pairing, and by Face Unlock on the Mac.
+- **Automation**: controlling Music and Spotify playback uses Apple Events.
+- **Signing**: release builds are ad-hoc signed and not notarized.
+- **AirPods listening mode**: macOS has no public API to switch Transparency, Noise Cancellation, or Adaptive, so Notchi saves the choice and runs the `Notchi AirPods Mode` Shortcut if it exists.
+- **Not yet verified on hardware**: AirPods battery and name, and sending files from the Mac to the iPhone.

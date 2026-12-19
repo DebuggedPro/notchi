@@ -251,7 +251,7 @@ final class FaceLockManager: ObservableObject {
 }
 
 struct FaceRecord: Codable {
-    static let service = "com.nitinkanish.notchi.face"
+    static let service = "com.debuggedpro.notchi.face"
     static let account = "embedding"
     var prints: [Data] = []
     var leftYawSign: Int = 0
