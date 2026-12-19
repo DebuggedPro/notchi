@@ -31,7 +31,7 @@ if not os.path.isabs(background):
     background = os.path.abspath(background)
 
 # Finder window
-window_rect = ((200, 120), (680, 480))
+window_rect = ((200, 120), (720, 560))
 default_view = "icon-view"
 show_status_bar = False
 show_tab_view = False
@@ -43,8 +43,8 @@ show_sidebar = False
 icon_size = 96
 text_size = 13
 icon_locations = {
-    "Notchi.app": (185, 135),
-    "Applications": (495, 135),
+    "Notchi.app": (205, 130),
+    "Applications": (515, 130),
 }
 
 # Hide .DS_Store / background helpers from the icon view

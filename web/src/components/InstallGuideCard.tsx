@@ -10,6 +10,104 @@ interface InstallGuideCardProps {
   className?: string;
 }
 
+function NotOpenedMockup() {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
+      <p className="text-[11px] font-semibold text-[#1D1D1F] mb-2">1. Click Done</p>
+      <div className="rounded-lg border border-[#E5E7EB] bg-[#FCFCFD] p-3">
+        <div className="flex items-start gap-2.5">
+          <div
+            className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-sm bg-[#FF9500] text-[10px] font-bold text-white"
+            aria-hidden
+          >
+            !
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#1D1D1F]">
+              &ldquo;Notchi&rdquo; Not Opened
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-[#6B7280]">
+              Apple could not verify &ldquo;Notchi&rdquo; is free of malware that may harm your Mac.
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-end gap-2">
+          <span className="rounded-md bg-[#F2F2F7] px-2.5 py-1 text-[11px] text-[#6E6E73]">
+            Move to Trash
+          </span>
+          <span className="relative rounded-md border-2 border-[#2563EB] bg-[#DBEAFE] px-3 py-1 text-[11px] font-semibold text-[#2563EB]">
+            Done
+            <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#3B82F6] px-1.5 py-0.5 text-[9px] font-semibold text-white shadow-sm">
+              Click
+            </span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PrivacySettingsMockup() {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
+      <p className="text-[11px] font-semibold text-[#1D1D1F] mb-2">
+        2. Open System Settings → Privacy &amp; Security
+      </p>
+      <div className="overflow-hidden rounded-lg border border-[#E5E7EB] bg-white">
+        <div className="flex min-h-[132px]">
+          <aside className="w-[72px] flex-shrink-0 border-r border-[#E5E7EB] bg-[#F6F6F8] p-1.5">
+            <div className="rounded px-1.5 py-1 text-[9px] text-[#6B7280]">General</div>
+            <div className="rounded bg-[#E8F0FE] px-1.5 py-1 text-[9px] font-semibold leading-tight text-[#2563EB]">
+              Privacy &amp; Security
+            </div>
+            <div className="rounded px-1.5 py-1 text-[9px] text-[#6B7280]">Focus</div>
+          </aside>
+          <div className="min-w-0 flex-1 p-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold text-[#1D1D1F]">Privacy &amp; Security</p>
+              <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[9px] text-[#6B7280]">
+                ↓ Scroll to bottom
+              </span>
+            </div>
+            <div className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-2">
+              <p className="text-[10px] leading-snug text-[#1D1D1F]">
+                &ldquo;Notchi&rdquo; was blocked to protect your Mac.
+              </p>
+              <div className="mt-2 flex justify-end">
+                <span className="rounded-md border-2 border-[#2563EB] bg-[#DBEAFE] px-2.5 py-1 text-[10px] font-semibold text-[#2563EB]">
+                  Open Anyway
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GatekeeperVisualSteps() {
+  return (
+    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+      <NotOpenedMockup />
+      <div
+        className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-[#3B82F6]/10 text-[#3B82F6]"
+        aria-hidden
+      >
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+        </svg>
+      </div>
+      <div className="flex items-center justify-center text-[#3B82F6] sm:hidden" aria-hidden>
+        <svg className="h-4 w-4 rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+        </svg>
+      </div>
+      <PrivacySettingsMockup />
+    </div>
+  );
+}
+
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -142,6 +240,7 @@ export default function InstallGuideCard({
                     </span>
                   </li>
                 </ol>
+                <GatekeeperVisualSteps />
               </div>
             </div>
           </div>
