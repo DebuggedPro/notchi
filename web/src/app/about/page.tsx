@@ -106,11 +106,11 @@ export default function AboutPage() {
   return (
     <div className="relative">
       {/* Hero Section */}
-      <section className="relative isolate overflow-hidden pt-[72px] bg-hero-gradient min-h-[80vh]">
+      <section className="relative isolate overflow-hidden pt-[88px] md:pt-[96px] bg-hero-gradient min-h-[80vh]">
         <CloudLeft />
         <CloudRight />
 
-        <div className="section-container relative z-10 pt-16 pb-24">
+        <div className="section-container relative z-10 pt-10 sm:pt-12 md:pt-14 pb-20 md:pb-24">
           <motion.div
             className="text-center max-w-3xl mx-auto"
             initial={{ opacity: 0, y: 30 }}

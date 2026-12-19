@@ -517,22 +517,26 @@ body {
 
 /* ============================================
    SECTION CONTAINERS
+   Use padding-inline only so Tailwind top/bottom
+   padding utilities are not clobbered by unlayered shorthand.
    ============================================ */
-.section-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
-
-@media (min-width: 768px) {
+@layer components {
   .section-container {
-    padding: 0 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-inline: 24px;
   }
-}
 
-@media (min-width: 1280px) {
-  .section-container {
-    padding: 0 72px;
+  @media (min-width: 768px) {
+    .section-container {
+      padding-inline: 40px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .section-container {
+      padding-inline: 72px;
+    }
   }
 }
 
