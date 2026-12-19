@@ -141,12 +141,12 @@ private enum NotchSizeCalculator {
             outputCount: model.outputs.count,
             topCPUCount: min(6, model.topCPUApps.count),
             activeAICount: model.activeAIAgents.count,
-            aiAgentCount: min(5, model.aiAgents.count),
-            activityFeedCount: min(5, model.activityFeed.count),
+            aiAgentCount: min(8, model.aiAgents.count),
+            activityFeedCount: min(1, model.appCategoryGroups.count),
             calendarAuthorized: overview.calendarAuthorized,
-            meetingCount: overview.meetings.count,
+            meetingCount: min(2, overview.meetings.filter { !$0.isAllDay && $0.end > Date() }.count),
             remindersAuthorized: overview.remindersAuthorized,
-            reminderCount: min(4, overview.reminders.count),
+            reminderCount: min(1, overview.reminders.count),
             portalProgress: model.portalProgress != nil,
             displayID: model.settings.data.displayID,
             simulateNotch: model.settings.data.simulateNotch
@@ -190,19 +190,18 @@ private enum NotchSizeCalculator {
         h += 34 // segmented tab bar
         switch model.notchTab {
         case .today:
-            h += 280
-            if model.todayOverview.calendarAuthorized { h += 56 }
-            if !model.todayOverview.meetings.isEmpty { h += 48 }
-            if model.todayOverview.remindersAuthorized {
-                h += CGFloat(min(4, model.todayOverview.reminders.count) * 22)
-            } else {
-                h += 36
-            }
+            // Compact OS Pulse ~ Media height: energy+upcoming (~96) + optional connect (~32) + share (~40) + tip (~28)
+            h += 172
+            if !model.todayOverview.calendarAuthorized || !model.todayOverview.remindersAuthorized { h += 34 }
+            if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
-            h += 170 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 34)
-            h += 28 + CGFloat(min(5, max(1, model.activityFeed.count)) * 28)
+            // Sparkline (~68) + grouped share (~56) + single-line apps (~30 each) + tip (~28)
+            h += 68 + 56 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 30) + 28
         case .ai:
-            h += 150 + CGFloat(min(5, max(1, model.aiAgents.count)) * 86)
+            // Compact header (~74) + 2-col tiles (~56 each row) + tip (~28)
+            let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
+            h += 74 + rows * 56 + 28
+            if model.aiAgents.isEmpty { h += 20 }
         case .media:
             h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
             if model.showOutputPicker { h += CGFloat(min(4, max(1, model.outputs.count)) * 24 + 20) }
@@ -214,7 +213,17 @@ private enum NotchSizeCalculator {
             h += 380
         }
         h += 16 // bottom padding
-        let maxHeight = min(screen.visibleFrame.height * 0.72, NotchMotion.maxNotchHeight)
+        // Keep Today / CPU / AI crisp (~300–400, Today nearer Media) while Settings/Media can still grow.
+        let tabCap: CGFloat
+        switch model.notchTab {
+        case .today:
+            tabCap = 350
+        case .activity, .ai:
+            tabCap = 400
+        default:
+            tabCap = NotchMotion.maxNotchHeight
+        }
+        let maxHeight = min(screen.visibleFrame.height * 0.72, tabCap)
         let width: CGFloat = model.notchTab == .settings ? 520 : 480
         let clampedWidth = min(screen.frame.width - 40, width)
         return (CGSize(width: clampedWidth, height: min(maxHeight, max(220, h))), clampedWidth)
@@ -883,7 +892,7 @@ struct IslandView: View {
                 if !cpuApps.isEmpty {
                     HStack(spacing: -4) {
                         ForEach(cpuApps) { app in
-                            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 14)
+                            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 14)
                                 .overlay {
                                     if app.spike {
                                         Circle()

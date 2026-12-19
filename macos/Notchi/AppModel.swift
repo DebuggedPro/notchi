@@ -114,6 +114,53 @@ final class AppModel: ObservableObject {
         topCPUApps.contains(where: \.spike)
     }
 
+    /// Live category rollups for the OS Pulse chips (AI / Dev / Browsers / …).
+    @Published private(set) var appCategoryGroups: [AppCategoryGroup] = []
+    private var previousCategoryOrder: [AppCategory] = []
+
+    /// System-wide energy tier from CPU pressure + top process energy scores.
+    var systemEnergyTier: EnergyTier {
+        let topScore = topCPUApps.map(\.smoothedEnergyImpact).max() ?? 0
+        let aiScore = aiAgents.map(\.energyImpactScore).max() ?? 0
+        let combined = max(cpu * 0.35 + memoryPressurePercent * 0.08, topScore, aiScore)
+        return EnergyTier.from(score: combined)
+    }
+
+    var osOptimizationTip: String {
+        EnergyMetrics.osOptimizationTip(
+            topApps: topCPUApps,
+            aiAgents: aiAgents,
+            groups: appCategoryGroups,
+            systemCPU: cpu,
+            memoryPressure: memoryPressurePercent
+        )
+    }
+
+    func refreshCategoryGroups() {
+        let groups = StableEnergyRanker.sortGroups(
+            EnergyMetrics.groupApps(topApps: topCPUApps, aiAgents: aiAgents),
+            previousOrder: previousCategoryOrder
+        )
+        previousCategoryOrder = groups.map(\.category)
+        appCategoryGroups = groups
+    }
+
+    var aiOptimizationTip: String {
+        let agents = aiAgents.sorted { $0.energyImpactScore > $1.energyImpactScore }
+        guard !agents.isEmpty else {
+            return "No AI tools detected — open Cursor, Claude, Grok, or Ollama to track energy"
+        }
+        if let heavy = agents.first(where: { $0.memoryMB >= 2800 }) {
+            return "\(heavy.name) using \(EnergyMetrics.formatMemory(heavy.memoryMB)) — quit when idle to extend battery"
+        }
+        let top = Array(agents.prefix(2))
+        if top.count >= 2 {
+            return "\(top[0].name) (\(EnergyMetrics.formatMemory(top[0].memoryMB))) & \(top[1].name) (\(EnergyMetrics.formatMemory(top[1].memoryMB))) running in background"
+        }
+        let only = top[0]
+        return "\(only.name) (\(EnergyMetrics.formatMemory(only.memoryMB))) · \(only.energyTier.fullTitle) energy impact"
+    }
+
     var playerContent: PlayerContent {
         PlayerContent(
             title: hasTrack ? title : "Nothing Playing",
@@ -304,6 +351,7 @@ final class AppModel: ObservableObject {
             if lhs.urgent != rhs.urgent { return lhs.urgent && !rhs.urgent }
             return lhs.timestamp > rhs.timestamp
         }
+        refreshCategoryGroups()
     }
 
     func showHUD(_ kind: HUDKind) {
