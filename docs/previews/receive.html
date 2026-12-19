@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Receive</title>
+<style>
+  html, body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: white; }
+  .stage { width: 1280px; height: 800px; position: relative; overflow: hidden; background: #0c1218; }
+  .ribbons { position: absolute; inset: 0; filter: blur(2px);
+    background: repeating-linear-gradient(108deg, rgba(120,150,170,.18) 0 70px, rgba(8,12,18,.45) 70px 130px); }
+  .dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); height: 58px; width: 640px;
+    background: rgba(255,255,255,.14); border-radius: 18px; }
+  .phone { position: absolute; right: 36px; top: 180px; width: 180px; height: 360px; border-radius: 28px;
+    background: #111; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 20px 40px rgba(0,0,0,.4);
+    overflow: hidden; }
+  .screen { margin: 10px; height: 250px; border-radius: 16px; background: linear-gradient(160deg, #1a4568, #d5e4ee); }
+  .note { position: absolute; left: 16px; bottom: 90px; font-size: 12px; opacity: .8; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="ribbons"></div>
+    <div class="phone"><div class="screen"></div></div>
+    <div class="note">Layout preview of a file arriving from the right. Not a running AppKit capture.</div>
+    <div class="dock"></div>
+  </div>
+</body>
+</html>

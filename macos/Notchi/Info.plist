@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Notchi</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string></string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Notchi</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.nitinkanish.notchi.pair</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>notchi</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Notchi controls Music and Spotify playback and reads the current track. It does not read other documents.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Notchi reads the name and battery of connected headphones such as AirPods.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_notchi._tcp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The in-app lock screen uses the camera on this Mac to compare a face with a feature print stored in the Keychain. Frames are not saved.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Portal finds the companion iPhone on the local network and over a peer-to-peer link. Files are not uploaded.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Weather uses an approximate location. A city can be set instead.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Weather uses an approximate location while Notchi is open. A city can be set instead.</string>
+	<key>ATSApplicationFontsPath</key>
+	<string>Fonts</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>
+</dict>
+</plist>

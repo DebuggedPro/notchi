@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Album lock</title>
+<style>
+  html, body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: #f3e6cf; }
+  .stage { width: 1280px; height: 800px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #8a6a45, #5a4030 42%, #3a2a22 70%, #241812); }
+  .clock { position: absolute; top: 54px; left: 0; right: 0; text-align: center; }
+  .date { letter-spacing: .04em; }
+  .time { font-size: 92px; font-weight: 560; letter-spacing: -0.03em; }
+  .sleeve { position: absolute; left: 50%; top: 230px; transform: translateX(-50%); width: 280px; height: 280px;
+    background: #d7b98a; color: #3a2418; border-radius: 6px; box-shadow: 0 20px 40px rgba(0,0,0,.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+  .kicker { font-size: 11px; letter-spacing: .16em; }
+  .name { font-size: 28px; margin: 8px 0; font-family: Georgia, serif; }
+  .mark { width: 120px; height: 70px; border: 2px solid #3a2418; border-radius: 8px; margin: 8px 0;
+    background: linear-gradient(135deg, transparent 40%, #3a2418 40% 46%, transparent 46% 54%, #3a2418 54% 60%, transparent 60%); }
+  .player { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); width: 360px;
+    background: rgba(40,28,20,.45); border: 1px solid rgba(255,255,255,.18); border-radius: 18px; padding: 10px 14px; backdrop-filter: blur(10px); }
+  .title { font-weight: 650; font-size: 14px; }
+  .sub { font-size: 12px; opacity: .8; }
+  .controls { display: flex; gap: 18px; justify-content: center; margin-top: 8px; }
+  .note { position: absolute; left: 16px; bottom: 12px; font-size: 11px; opacity: .75; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="clock"><div class="date">Thu Oct 29</div><div class="time">9:54</div></div>
+    <div class="sleeve">
+      <div class="kicker">AN EVENING FIELD</div>
+      <div class="name">Lantern Radio</div>
+      <div class="mark"></div>
+      <div>North Window</div>
+    </div>
+    <div class="player">
+      <div class="title">North Window</div>
+      <div class="sub">Lantern Radio</div>
+      <div class="controls"><span>⏮</span><span>❚❚</span><span>⏭</span><span>🎧</span></div>
+    </div>
+    <div class="note">Layout preview. Original sleeve, not a commercial album. Not a running AppKit capture.</div>
+  </div>
+</body>
+</html>

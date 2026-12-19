@@ -1,0 +1,12 @@
+.DS_Store
+build/
+DerivedData/
+.build/
+.swiftpm/
+.packages/
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+.idea/
+.vscode/
+previews/output/

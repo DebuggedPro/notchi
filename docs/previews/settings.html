@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<style>
+  html, body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: #f4f6f8; }
+  .stage { width: 1200px; height: 780px; display: flex; background: rgba(28, 40, 52, .78);
+    background-image: linear-gradient(115deg, rgba(150,190,210,.25), rgba(10,16,24,.55)); }
+  aside { width: 250px; padding: 22px 16px; background: rgba(10,16,24,.35); }
+  .search { background: rgba(255,255,255,.08); border-radius: 10px; padding: 8px 10px; color: #c9d0d6; margin-bottom: 12px; }
+  .item { padding: 8px 10px; border-radius: 10px; margin: 2px 0; display: flex; gap: 8px; }
+  .item.on { background: rgba(255,255,255,.14); }
+  .label { font-size: 11px; opacity: .55; margin: 14px 8px 4px; letter-spacing: .04em; }
+  main { flex: 1; padding: 28px 36px; }
+  h1 { margin: 0 0 16px; font-size: 28px; font-weight: 620; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+  .sources { display: flex; gap: 12px; margin: 8px 0 16px; }
+  .source { flex: 1; height: 86px; border-radius: 16px; display: grid; place-items: center; font-weight: 650; position: relative; }
+  .source span { position: absolute; bottom: 8px; width: 6px; height: 6px; border-radius: 50%; background: white; }
+  .faders { display: flex; gap: 18px; height: 220px; align-items: flex-end; justify-content: space-between; margin-top: 8px; }
+  .fader { width: 70px; text-align: center; }
+  .track { height: 150px; width: 4px; background: rgba(255,255,255,.22); margin: 8px auto; border-radius: 99px; position: relative; }
+  .knob { width: 16px; height: 16px; background: white; border-radius: 50%; position: absolute; left: -6px; }
+  .caption { opacity: .65; font-size: 13px; margin-top: 8px; }
+  .note { position: absolute; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <aside>
+      <div class="search">⌕ Search</div>
+      <div class="item">⚙ General</div>
+      <div class="item on">▶ Media</div>
+      <div class="item">📱 Portal</div>
+      <div class="label">OVERLAYS</div>
+      <div class="item">🔊 Sensory</div>
+      <div class="item">⚡ Battery</div>
+      <div class="item">☾ Focus</div>
+      <div class="item">☁ Weather</div>
+      <div class="item">🔒 Lock Screen</div>
+      <div class="item">🙂 Face ID</div>
+      <div class="item">🎧 Accessories</div>
+      <div style="height:160px"></div>
+      <div class="item">🔑 License</div>
+      <div class="item">⬇ Update</div>
+      <div class="item">⚕ Diagnostics</div>
+    </aside>
+    <main>
+      <h1>▶ Media</h1>
+      <div class="row"><b>Media Player</b><b>on</b></div>
+      <div>Source</div>
+      <div class="sources">
+        <div class="source" style="background:#2a2e33">Auto<span></span></div>
+        <div class="source" style="background:#1db954">Spotify</div>
+        <div class="source" style="background:#fa2d48">Music</div>
+      </div>
+      <div class="row"><b>EQ</b><b>on</b></div>
+      <svg viewBox="0 0 400 70" width="100%" height="70">
+        <path d="M0 40 C 40 40, 60 48, 90 36 S 150 18, 190 28 250 22, 300 40 360 34, 400 38" fill="none" stroke="white" stroke-width="2"/>
+      </svg>
+      <div class="faders">
+        <div class="fader">+8.5<div class="track"><i class="knob" style="top:18px"></i></div>Sub</div>
+        <div class="fader">+1.5<div class="track"><i class="knob" style="top:62px"></i></div>Low</div>
+        <div class="fader">0<div class="track"><i class="knob" style="top:67px"></i></div>Mid</div>
+        <div class="fader">+4<div class="track"><i class="knob" style="top:40px"></i></div>Pres</div>
+        <div class="fader">+4.5<div class="track"><i class="knob" style="top:36px"></i></div>Air</div>
+      </div>
+      <div style="text-align:center;color:#7db7ff">Reset EQ</div>
+      <div class="caption">Shape how your music sounds — tune the lows, mids, and presence for each app.</div>
+      <div class="caption">Layout preview. Not a running AppKit capture.</div>
+    </main>
+  </div>
+</body>
+</html>

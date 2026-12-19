@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Portal</title>
+<style>
+  html, body { margin: 0; background: #000; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: white; }
+  .phone { width: 390px; height: 844px; margin: 0; background: #050505; position: relative; overflow: hidden; border-radius: 36px; }
+  .status { display: flex; justify-content: space-between; padding: 18px 22px 0; font-size: 14px; font-weight: 650; }
+  .pill { margin: 18px auto 0; width: fit-content; background: #1c1c1e; border-radius: 999px; padding: 8px 14px; display: flex; gap: 8px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 22px 16px; }
+  .tile { height: 150px; border-radius: 16px; }
+  .a { background: linear-gradient(160deg, #1b3c66, #8fd0e8); }
+  .b { background: linear-gradient(200deg, #123, #89a); }
+  .c { background: linear-gradient(180deg, #10243f, #67a); }
+  .lift { background: linear-gradient(145deg, #16324e, #d9e7f2); transform: translate(-28px, 8px) scale(1.04);
+    box-shadow: 0 16px 30px rgba(0,0,0,.45); }
+  .tray { position: absolute; left: 16px; right: 16px; bottom: 28px; display: flex; gap: 8px; }
+  .tool { flex: 1; background: rgba(255,255,255,.08); border-radius: 14px; text-align: center; padding: 10px 0; font-size: 11px; }
+  .note { position: absolute; left: 16px; right: 16px; bottom: 92px; font-size: 11px; opacity: .65; }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="status"><span>10:34</span><span>5G 63</span></div>
+    <div class="pill"><span class="dot"></span> MacBook Pro</div>
+    <div class="grid">
+      <div class="tile lift"></div>
+      <div class="tile a"></div>
+      <div class="tile b"></div>
+      <div class="tile c"></div>
+      <div class="tile a"></div>
+      <div class="tile b"></div>
+    </div>
+    <div class="note">Hold, then flick left. Layout preview, not a running iOS capture.</div>
+    <div class="tray">
+      <div class="tool">Photos</div>
+      <div class="tool">Files</div>
+      <div class="tool">Clipboard</div>
+      <div class="tool">Rainbow</div>
+    </div>
+  </div>
+</body>
+</html>
