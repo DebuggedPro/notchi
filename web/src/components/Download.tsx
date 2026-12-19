@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { playHoverTick, playClickPop } from "@/lib/sound";
+import { triggerMascotEvent } from "@/lib/mascotContext";
 
 const DOWNLOADS = [
   {
@@ -63,7 +64,10 @@ export function Download() {
                   : ""
               }`}
               onMouseEnter={playHoverTick}
-              onClick={playClickPop}
+              onClick={() => {
+                playClickPop();
+                triggerMascotEvent("jump");
+              }}
               whileHover={{ scale: 1.02, y: -4 }}
               whileTap={{ scale: 0.98 }}
             >

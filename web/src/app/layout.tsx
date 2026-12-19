@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { MascotProvider } from "@/lib/mascotContext";
 
 export const metadata: Metadata = {
   title: "Notchi - Turn Your MacBook Notch Into a Live Dashboard",
@@ -48,7 +49,9 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <MascotProvider>{children}</MascotProvider>
+      </body>
     </html>
   );
 }

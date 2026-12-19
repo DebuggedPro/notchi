@@ -162,6 +162,49 @@ export function playThemeSwitch(): void {
   }, 40);
 }
 
+export function playWaveSound(): void {
+  playTone(523.25, 0.1, "sine", 0.06);
+  setTimeout(() => {
+    playTone(659.25, 0.12, "sine", 0.05);
+  }, 80);
+}
+
+export function playJumpSound(): void {
+  playTone(300, 0.08, "sine", 0.07, 600);
+  setTimeout(() => {
+    playTone(500, 0.06, "sine", 0.05, 400);
+  }, 100);
+}
+
+export function playSpinSound(): void {
+  playTone(400, 0.15, "sine", 0.05, 800);
+  setTimeout(() => {
+    playTone(600, 0.1, "sine", 0.04, 900);
+  }, 60);
+  setTimeout(() => {
+    playTone(800, 0.08, "sine", 0.03, 1000);
+  }, 120);
+}
+
+export function playNodSound(): void {
+  playTone(700, 0.05, "sine", 0.04);
+  setTimeout(() => {
+    playTone(750, 0.05, "sine", 0.04);
+  }, 120);
+}
+
+export function playCelebrateSound(): void {
+  const notes = [523.25, 659.25, 783.99, 880, 1046.5];
+  notes.forEach((freq, i) => {
+    setTimeout(() => {
+      playTone(freq, 0.12, "sine", 0.05);
+    }, i * 60);
+  });
+  setTimeout(() => {
+    playChord([1046.5, 1318.51, 1567.98], 0.25, "sine", 0.03);
+  }, 350);
+}
+
 export const sounds = {
   hover: playHoverTick,
   click: playClickPop,
@@ -171,4 +214,9 @@ export const sounds = {
   success: playSuccessChime,
   accordion: playAccordionToggle,
   theme: playThemeSwitch,
+  wave: playWaveSound,
+  jump: playJumpSound,
+  spin: playSpinSound,
+  nod: playNodSound,
+  celebrate: playCelebrateSound,
 };

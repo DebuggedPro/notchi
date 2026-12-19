@@ -3,21 +3,13 @@
 import { useState, useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { playHoverTick, playClickPop, playNotchExpand, playNotchCollapse } from "@/lib/sound";
-
-const SPEECH_BUBBLES = [
-  "Hey!",
-  "Try the notch!",
-  "100% Free!",
-  "Open Source!",
-  "Corner gestures!",
-  "No tracking!",
-];
+import { Mascot } from "./Mascot";
+import { useMascot } from "@/lib/mascotContext";
 
 export function Hero() {
   const [notchExpanded, setNotchExpanded] = useState(false);
-  const [bubbleIndex, setBubbleIndex] = useState(0);
-  const [showBubble, setShowBubble] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
+  const { triggerMascot } = useMascot();
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -34,16 +26,21 @@ export function Hero() {
     setNotchExpanded(newExpanded);
     if (newExpanded) {
       playNotchExpand();
+      triggerMascot("wave");
     } else {
       playNotchCollapse();
+      triggerMascot("nod");
     }
   };
 
-  const handleMascotClick = () => {
+  const handleDownloadClick = () => {
     playClickPop();
-    setShowBubble(true);
-    setBubbleIndex((prev) => (prev + 1) % SPEECH_BUBBLES.length);
-    setTimeout(() => setShowBubble(false), 2000);
+    triggerMascot("jump");
+  };
+
+  const handleGitHubClick = () => {
+    playClickPop();
+    triggerMascot("jump");
   };
 
   return (
@@ -100,7 +97,7 @@ export function Hero() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               onMouseEnter={playHoverTick}
-              onClick={playClickPop}
+              onClick={handleDownloadClick}
             >
               <img src="/icons/apple.svg" alt="" className="w-5 h-5 invert" />
               Download for macOS
@@ -125,34 +122,9 @@ export function Hero() {
           style={{ y: macbookY, scale: macbookScale }}
         >
           <div className="relative">
-            <button
-              onClick={handleMascotClick}
-              className="absolute -top-16 -right-4 sm:right-0 z-20 cursor-pointer focus:outline-none"
-            >
-              <motion.div
-                className="relative"
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.95 }}
-                animate={showBubble ? { y: [0, -8, 0] } : {}}
-                transition={{ type: "spring", duration: 0.5, bounce: 0.25 }}
-              >
-                <img
-                  src="/icons/mascot.svg"
-                  alt="Notchi mascot"
-                  className="w-16 h-16 sm:w-20 sm:h-20"
-                />
-                {showBubble && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8, y: 10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1.5 bg-white rounded-full shadow-lg text-sm font-medium whitespace-nowrap"
-                  >
-                    {SPEECH_BUBBLES[bubbleIndex]}
-                  </motion.div>
-                )}
-              </motion.div>
-            </button>
+            <div className="absolute -top-16 -right-4 sm:right-0 z-20">
+              <Mascot />
+            </div>
 
             <div className="macbook-frame">
               <div
@@ -269,6 +241,7 @@ export function Hero() {
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-ink transition-colors"
+              onClick={handleGitHubClick}
             >
               Star on GitHub
             </a>

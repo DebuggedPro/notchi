@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { FeatureCard } from "./FeatureCard";
+import { triggerMascotEvent } from "@/lib/mascotContext";
 
 const FEATURES = [
   {
@@ -74,6 +75,11 @@ export function Features() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1, duration: 0.5 }}
+              onClick={() => {
+                if (feature.title === "Corner Gestures") {
+                  triggerMascotEvent("spin");
+                }
+              }}
             >
               <FeatureCard
                 icon={feature.icon}

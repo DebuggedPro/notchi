@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playHoverTick, playClickPop, playSuccessChime } from "@/lib/sound";
+import { triggerMascotEvent } from "@/lib/mascotContext";
 
 const INTEREST_OPTIONS = [
   { id: "macos", label: "macOS App", icon: "/icons/apple.svg" },
@@ -54,6 +55,7 @@ export function Waitlist() {
         setStatus("success");
         setMessage(data.message);
         playSuccessChime();
+        triggerMascotEvent("celebrate");
       } else {
         setStatus("error");
         setMessage(data.message || "Something went wrong. Please try again.");
@@ -101,15 +103,7 @@ export function Waitlist() {
           transition={{ delay: 0.1, duration: 0.5 }}
           className="relative p-8 sm:p-10 glass rounded-3xl"
         >
-          <div className="absolute -top-8 right-4 sm:right-8">
-            <motion.img
-              src="/icons/mascot.svg"
-              alt="Notchi mascot"
-              className="w-16 h-16"
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-            />
-          </div>
+          {/* Mascot is positioned in Hero section */}
 
           <AnimatePresence mode="wait">
             {status === "success" ? (
