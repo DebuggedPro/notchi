@@ -43,7 +43,7 @@ export default function FeaturesPage() {
             </h1>
 
             <p className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10">
-              Media controls, corner gestures, iPhone transfer, and more. All by voice.
+              Media controls, corner gestures, iPhone transfer, and more. All from your notch.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
