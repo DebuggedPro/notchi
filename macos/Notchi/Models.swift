@@ -190,6 +190,160 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 }
 
+/// Primary tabs inside the hardware-connected notch panel.
+enum NotchTab: String, CaseIterable, Identifiable {
+    case today, activity, ai, media, portal, settings
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .today: return "Today"
+        case .activity: return "Activity"
+        case .ai: return "AI"
+        case .media: return "Media"
+        case .portal: return "Portal"
+        case .settings: return "Settings"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .today: return "Today"
+        case .activity: return "CPU"
+        case .ai: return "AI"
+        case .media: return "Media"
+        case .portal: return "Portal"
+        case .settings: return "⚙"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .today: return "sun.max.fill"
+        case .activity: return "cpu"
+        case .ai: return "sparkles"
+        case .media: return "music.note"
+        case .portal: return "iphone"
+        case .settings: return "gearshape.fill"
+        }
+    }
+}
+
+enum WorkloadLevel: String, Equatable {
+    case light, moderate, heavy
+
+    var title: String {
+        switch self {
+        case .light: return "Light"
+        case .moderate: return "Moderate"
+        case .heavy: return "Heavy"
+        }
+    }
+
+    var tint: String {
+        switch self {
+        case .light: return "green"
+        case .moderate: return "orange"
+        case .heavy: return "red"
+        }
+    }
+}
+
+struct TopCPUApp: Identifiable, Equatable {
+    var id: Int
+    var name: String
+    var bundleIdentifier: String?
+    var cpuPercent: Double
+    var memoryMB: Double
+    var isGUI: Bool
+
+    var spike: Bool { cpuPercent >= 60 }
+}
+
+struct TodayMeeting: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var start: Date
+    var end: Date
+    var location: String
+    var joinURL: URL?
+    var isAllDay: Bool
+
+    var durationHours: Double { max(0, end.timeIntervalSince(start) / 3600) }
+}
+
+struct TodayReminderItem: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var due: Date?
+    var priority: Int
+    var completed: Bool
+}
+
+struct TodayOverview: Equatable {
+    var weekdayDate: String = ""
+    var meetingCount: Int = 0
+    var bookedHours: Double = 0
+    var focusHoursLeft: Double = 0
+    var workload: WorkloadLevel = .light
+    var workloadSummary: String = ""
+    var nextMeeting: TodayMeeting?
+    var meetings: [TodayMeeting] = []
+    var reminders: [TodayReminderItem] = []
+    var calendarAuthorized: Bool = false
+    var remindersAuthorized: Bool = false
+}
+
+struct ActivityFeedItem: Identifiable, Equatable {
+    var id: String
+    var symbol: String
+    var title: String
+    var detail: String
+    var tint: String
+    var urgent: Bool
+    var timestamp: Date
+}
+
+struct AIAgentStatus: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var symbol: String
+    var state: String
+    var activity: String
+    var detail: String
+    var inputTokens: Int?
+    var outputTokens: Int?
+    var totalTokens: Int?
+    var tokenTelemetryAvailable: Bool
+    var cpuPercent: Double
+    var memoryMB: Double
+    var bundleIdentifier: String?
+    var working: Bool
+    var started: Date?
+
+    var tokenSummary: String {
+        if tokenTelemetryAvailable, let total = totalTokens {
+            let totalText = Self.formatTokens(total)
+            if let input = inputTokens, let output = outputTokens {
+                return "\(totalText) · \(Self.formatTokens(input)) in / \(Self.formatTokens(output)) out"
+            }
+            return "\(totalText) tokens"
+        }
+        if tokenTelemetryAvailable == false && working {
+            return "Token telemetry: local logs not found"
+        }
+        return detail
+    }
+
+    static func formatTokens(_ value: Int) -> String {
+        if value >= 1000 {
+            return String(format: "%.1fk", Double(value) / 1000)
+        }
+        return "\(value)"
+    }
+}
+
 enum HUDKind: Equatable {
     case volume(Float)
     case brightness(Float)

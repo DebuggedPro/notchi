@@ -6,20 +6,60 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var settings: SettingsStore
+    var embedded: Bool = false
     @State private var query = ""
     @State private var password = ""
     @State private var passwordAgain = ""
     @State private var appChoices: [AppChoice] = []
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar.frame(width: 232)
-            Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
-            ScrollView { detail.padding(28).frame(maxWidth: .infinity, alignment: .leading) }
+        Group {
+            if embedded {
+                embeddedBody
+            } else {
+                HStack(spacing: 0) {
+                    sidebar.frame(width: 232)
+                    Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
+                    ScrollView { detail.padding(28).frame(maxWidth: .infinity, alignment: .leading) }
+                }
+                .frame(minWidth: 920, minHeight: 640)
+                .background(.ultraThinMaterial)
+            }
         }
-        .frame(minWidth: 920, minHeight: 640)
-        .background(.ultraThinMaterial)
         .preferredColorScheme(settings.data.appearance == .light ? .light : .dark)
+    }
+
+    private var embeddedBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(SettingsPage.allCases) { page in
+                        Button {
+                            model.page = page
+                            query = ""
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: page.symbol)
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text(page.title)
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            .foregroundStyle(model.page == page ? .white : .white.opacity(0.55))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(model.page == page ? .white.opacity(0.16) : .white.opacity(0.05)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(height: 28)
+
+            detail
+                .font(.system(size: 12))
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var sidebar: some View {
@@ -619,10 +659,10 @@ struct SettingsView: View {
     }
 
     private func form<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: embedded ? 10 : 14) {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
-                Text(title).font(.system(size: 28, weight: .semibold))
+                Text(title).font(.system(size: embedded ? 16 : 28, weight: .semibold))
             }
             content()
         }

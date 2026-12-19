@@ -52,17 +52,33 @@ struct MenuPanelView: View {
                     ProgressView(value: progress)
                 }
             }
+            section("Day & AI") {
+                Text(model.todayOverview.weekdayDate.isEmpty ? TimeFormat.lockDate(Date()) : model.todayOverview.weekdayDate)
+                    .font(.callout)
+                Text(model.todayOverview.workloadSummary.isEmpty ? "Open Today in the notch" : model.todayOverview.workloadSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let agent = model.activeAIAgents.first {
+                    Text("\(agent.name) · \(agent.state)")
+                        .font(.caption)
+                }
+                HStack {
+                    Button("Today") { model.openNotchTab(.today) }
+                    Button("CPU") { model.openNotchTab(.activity) }
+                    Button("AI") { model.openNotchTab(.ai) }
+                }
+            }
             section("Equalizer") {
                 EQChart(points: model.eqResponse).frame(height: 54)
                 Text(model.eqStatus).font(.caption).foregroundStyle(.secondary)
-                Button("Open equalizer") { model.page = .media; model.openSettings?() }
+                Button("Open equalizer") { model.openSettingsInNotch(page: .media) }
                     .buttonStyle(.plain)
             }
             Divider().opacity(0.3)
             HStack {
                 Button("Lock") { model.lockNow(automatic: false) }
                 Spacer()
-                Button("Settings") { model.openSettings?() }
+                Button("Settings") { model.openSettingsInNotch() }
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .buttonStyle(.plain)

@@ -155,8 +155,7 @@ struct PlayerCard: View {
         case .output: model.showOutputPicker.toggle()
         case .repeat: model.player.cycleRepeat()
         case .equalizer:
-            model.page = .media
-            model.openSettings?()
+            model.openSettingsInNotch(page: .media)
         }
     }
 }

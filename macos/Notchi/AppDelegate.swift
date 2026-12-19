@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem!
     private var island: IslandController!
     private var lock: LockScreenController!
-    private var settingsWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var menuPanel: MenuPanelController!
     private var arrival: NSWindow?
@@ -26,7 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         registerFont()
-        model.openSettings = { [weak self] in self?.showSettings() }
+        model.openSettings = { [weak self] in
+            // Settings live inside the hardware-connected notch — never a detached window.
+            self?.model.openSettingsInNotch(page: self?.model.page ?? .general)
+        }
         model.openSetup = { [weak self] in self?.showSetup() }
         model.start()
         island = IslandController(model: model)
@@ -72,25 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func lockScreen() { model.lockNow(automatic: false) }
-    @objc private func openSettingsItem() { showSettings() }
+    @objc private func openSettingsItem() { model.openSettingsInNotch() }
     @objc private func openSetupItem() { showSetup() }
     @objc private func quit() { NSApp.terminate(nil) }
-
-    private func showSettings() {
-        if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            window.title = "Notchi"
-            window.titlebarAppearsTransparent = true
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.contentView = NSHostingView(rootView: SettingsView(model: model, settings: settings))
-            window.center()
-            window.isReleasedWhenClosed = false
-            settingsWindow = window
-        }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
-    }
 
     private func showSetup() {
         if setupWindow == nil {

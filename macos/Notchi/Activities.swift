@@ -6,8 +6,6 @@ import Foundation
 final class ActivityCenter {
     unowned let model: AppModel
     private var timer: Timer?
-    private var processStarts: [String: Date] = [:]
-    private var finishedUntil: [String: Date] = [:]
 
     init(model: AppModel) {
         self.model = model
@@ -17,11 +15,10 @@ final class ActivityCenter {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.tickTimers()
-                self?.scanCoding()
+                // AI / coding detection is owned by AIAgentsMonitor; keep pills in sync.
                 self?.rebuild()
             }
         }
-        scanCoding()
         rebuild()
     }
 
@@ -40,31 +37,29 @@ final class ActivityCenter {
 
     func open(_ pillID: String) {
         if pillID == "music" {
-            model.userCollapsed = false
-            model.islandExpanded = true
+            model.openNotchTab(.media)
             openSourceApp()
             return
         }
         if pillID.hasPrefix("timer") {
-            model.islandExpanded = true
+            model.openNotchTab(.activity)
             return
         }
         if pillID == "airpods" {
-            model.page = .accessories
-            model.openSettings?()
+            model.openSettingsInNotch(page: .accessories)
             return
         }
         if pillID == "portal" {
-            model.page = .portal
-            model.openSettings?()
+            model.openNotchTab(.portal)
             return
         }
-        if pillID.hasPrefix("code-") {
-            let name = String(pillID.dropFirst(5))
-            if let app = NSWorkspace.shared.runningApplications.first(where: { ($0.localizedName ?? "").localizedCaseInsensitiveContains(name) }) {
+        if pillID.hasPrefix("code-") || pillID.hasPrefix("ai-") {
+            model.openNotchTab(.ai)
+            let name = pillID.hasPrefix("code-") ? String(pillID.dropFirst(5)) : String(pillID.dropFirst(3))
+            if let agent = model.aiAgents.first(where: { $0.id == name || $0.name.localizedCaseInsensitiveContains(name) }) {
+                AppIconLookup.activate(bundleIdentifier: agent.bundleIdentifier, pid: nil)
+            } else if let app = NSWorkspace.shared.runningApplications.first(where: { ($0.localizedName ?? "").localizedCaseInsensitiveContains(name) }) {
                 app.activate()
-            } else {
-                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
             }
         }
     }
@@ -113,11 +108,38 @@ final class ActivityCenter {
                 progress: model.portalProgress
             ))
         }
-        for status in model.coding where status.working || (status.finished != nil && Date().timeIntervalSince(status.finished!) < 20) {
-            let detail = status.working ? "\(status.tokens) tokens" : formatDuration(status.duration ?? 0)
-            pills.append(LivePill(id: "code-\(status.id)", symbol: "chevron.left.forwardslash.chevron.right", title: status.name, detail: detail, progress: nil))
+        for agent in model.aiAgents where agent.working {
+            let detail: String
+            if agent.tokenTelemetryAvailable, let total = agent.totalTokens {
+                detail = AIAgentStatus.formatTokens(total)
+            } else {
+                detail = agent.state
+            }
+            pills.append(LivePill(id: "ai-\(agent.id)", symbol: agent.symbol, title: agent.name, detail: detail, progress: nil))
+        }
+        if model.cpuSpike, let top = model.topCPUApps.first {
+            pills.append(LivePill(
+                id: "cpu-top",
+                symbol: "flame.fill",
+                title: top.name,
+                detail: String(format: "%.0f%%", top.cpuPercent),
+                progress: min(1, top.cpuPercent / 100)
+            ))
+        }
+        if let next = model.todayOverview.nextMeeting {
+            let minutes = Int(next.start.timeIntervalSinceNow / 60)
+            if minutes <= 45 {
+                pills.append(LivePill(
+                    id: "meeting-next",
+                    symbol: "calendar",
+                    title: next.title,
+                    detail: minutes <= 0 ? "Now" : "In \(minutes)m",
+                    progress: nil
+                ))
+            }
         }
         model.pills = pills
+        model.rebuildActivityFeed()
     }
 
     private func tickTimers() {
@@ -138,46 +160,6 @@ final class ActivityCenter {
         if changed { rebuild() }
     }
 
-    private func scanCoding() {
-        let processes = ProcessList.matches()
-        var next: [CodingStatus] = []
-        var seen = Set<String>()
-        for process in processes {
-            let usage = SessionTails.latestUsage(for: process.id)
-            // Only show a coding activity when the session log was recently written and has real activity,
-            // avoiding phantom idle "0 tokens" pills when a background daemon or dormant CLI exists.
-            guard usage.activeRecently && usage.tokens > 0 else { continue }
-            seen.insert(process.id)
-            if processStarts[process.id] == nil { processStarts[process.id] = Date() }
-            next.append(CodingStatus(
-                id: process.id,
-                name: process.name,
-                working: true,
-                tokens: usage.tokens,
-                detail: usage.detail,
-                started: processStarts[process.id],
-                finished: nil,
-                duration: nil
-            ))
-        }
-        for previous in model.coding where previous.working && !seen.contains(previous.id) {
-            let start = processStarts[previous.id] ?? Date()
-            var done = previous
-            done.working = false
-            done.finished = Date()
-            done.duration = Date().timeIntervalSince(start)
-            done.detail = "Finished"
-            next.append(done)
-            finishedUntil[previous.id] = Date().addingTimeInterval(30)
-        }
-        for (id, until) in finishedUntil where until > Date() {
-            if !next.contains(where: { $0.id == id }), let previous = model.coding.first(where: { $0.id == id }) {
-                next.append(previous)
-            }
-        }
-        model.coding = next
-    }
-
     private func openSourceApp() {
         let names: [String]
         switch model.sourceKey {
@@ -191,11 +173,6 @@ final class ActivityCenter {
         }) {
             app.activate()
         }
-    }
-
-    private func formatDuration(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded())
-        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
 
