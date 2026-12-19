@@ -3,7 +3,17 @@
 import Link from "next/link";
 import Image from "next/image";
 
-const footerLinks = {
+interface FooterLink {
+  name: string;
+  href: string;
+  download?: string;
+}
+
+const footerLinks: {
+  product: FooterLink[];
+  download: FooterLink[];
+  resources: FooterLink[];
+} = {
   product: [
     { name: "Features", href: "/features" },
     { name: "How it works", href: "/how-it-works" },
@@ -12,7 +22,7 @@ const footerLinks = {
     { name: "About", href: "/about" },
   ],
   download: [
-    { name: "macOS", href: "https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip" },
+    { name: "macOS", href: "/downloads/Notchi.dmg", download: "Notchi.dmg" },
     { name: "iPhone", href: "https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa" },
     { name: "All releases", href: "https://github.com/DebuggedPro/notchi/releases" },
   ],
@@ -96,8 +106,7 @@ export default function Footer() {
                 <li key={link.name}>
                   <a
                     href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    {...("download" in link && link.download ? { download: link.download } : { target: "_blank", rel: "noopener noreferrer" })}
                     className="text-sm text-[#6E6E73] hover:text-[#1D1D1F] transition-colors"
                   >
                     {link.name}

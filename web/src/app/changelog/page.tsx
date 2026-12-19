@@ -4,6 +4,32 @@ import { motion } from "framer-motion";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
 import { BadgeMascot } from "@/components/Mascot";
 import { AppleIcon } from "@/components/AppleIcon";
+import { useDownloadModal, MACOS_DOWNLOAD_URL } from "@/lib/downloadModalContext";
+import { playClickPop, playHoverTick } from "@/lib/sound";
+
+function DownloadButton({ version }: { version: string }) {
+  const { triggerDownload } = useDownloadModal();
+
+  const handleClick = () => {
+    playClickPop();
+    triggerDownload(MACOS_DOWNLOAD_URL);
+  };
+
+  return (
+    <div className="mt-8">
+      <motion.button
+        onClick={handleClick}
+        onMouseEnter={playHoverTick}
+        className="btn-blue inline-flex"
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+      >
+        <AppleIcon className="w-5 h-5 shrink-0" />
+        Download v{version}
+      </motion.button>
+    </div>
+  );
+}
 
 const releases = [
   {
@@ -124,15 +150,7 @@ export default function ChangelogPage() {
               )}
 
               {release.latest && (
-                <div className="mt-8">
-                  <a
-                    href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip"
-                    className="btn-blue inline-flex"
-                  >
-                    <AppleIcon className="w-5 h-5 shrink-0" />
-                    Download v{release.version}
-                  </a>
-                </div>
+                <DownloadButton version={release.version} />
               )}
             </motion.article>
           ))}

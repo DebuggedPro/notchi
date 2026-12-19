@@ -3,7 +3,9 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import InstallModal from "@/components/InstallModal";
 import { MascotProvider } from "@/lib/mascotContext";
+import { DownloadModalProvider } from "@/lib/downloadModalContext";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -56,11 +58,14 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable}>
       <body className="antialiased">
-        <MascotProvider>
-          <Header />
-          <main>{children}</main>
-          <Footer />
-        </MascotProvider>
+        <DownloadModalProvider>
+          <MascotProvider>
+            <Header />
+            <main>{children}</main>
+            <Footer />
+            <InstallModal />
+          </MascotProvider>
+        </DownloadModalProvider>
       </body>
     </html>
   );

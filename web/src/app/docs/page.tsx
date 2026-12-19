@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
 import { BadgeMascot } from "@/components/Mascot";
+import InstallGuideCard from "@/components/InstallGuideCard";
 
 const sections = [
   {
@@ -113,40 +114,7 @@ export default function DocsPage() {
             viewport={{ once: true }}
           >
             <h2 className="text-2xl font-bold text-[#1D1D1F] mb-6">Install on macOS</h2>
-            <div className="bg-white rounded-2xl p-6">
-              <ol className="space-y-6">
-                <li className="flex items-start gap-4">
-                  <span className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center flex-shrink-0">1</span>
-                  <div>
-                    <p className="text-[#1D1D1F] font-medium">Download the ZIP</p>
-                    <p className="text-[#6E6E73] text-sm mt-1">
-                      Download <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi-macOS.zip</code> from the{" "}
-                      <a href="https://github.com/DebuggedPro/notchi/releases/latest" className="text-[#3B82F6] hover:underline" target="_blank" rel="noopener noreferrer">
-                        releases page
-                      </a>.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center flex-shrink-0">2</span>
-                  <div>
-                    <p className="text-[#1D1D1F] font-medium">Unzip and move to Applications</p>
-                    <p className="text-[#6E6E73] text-sm mt-1">
-                      Double-click the ZIP to unzip <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi.app</code>, then move it to your Applications folder.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center flex-shrink-0">3</span>
-                  <div>
-                    <p className="text-[#1D1D1F] font-medium">Bypass Gatekeeper</p>
-                    <p className="text-[#6E6E73] text-sm mt-1">
-                      Right-click <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi.app</code>, choose <strong>Open</strong>, then confirm <strong>Open</strong> in the dialog. The app is ad-hoc signed and not notarized.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </div>
+            <InstallGuideCard />
           </motion.div>
         </div>
       </section>
@@ -316,21 +284,52 @@ export default function DocsPage() {
             viewport={{ once: true }}
           >
             <h2 className="text-2xl font-bold text-[#1D1D1F] mb-6">Troubleshooting: Gatekeeper</h2>
-            <div className="bg-[#F8F8FA] rounded-2xl p-6">
-              <h3 className="text-[#1D1D1F] font-medium mb-3">
-                &quot;macOS cannot verify that this app is free from malware&quot;
-              </h3>
-              <p className="text-[#6E6E73] mb-4 text-sm">
-                This happens because Notchi is ad-hoc signed and not notarized with Apple. To open it:
-              </p>
-              <ol className="space-y-2 text-[#6E6E73] text-sm">
-                <li>1. <strong>Right-click</strong> (or Control-click) on <code className="bg-white px-1.5 py-0.5 rounded">Notchi.app</code></li>
-                <li>2. Choose <strong>Open</strong> from the menu</li>
-                <li>3. Click <strong>Open</strong> in the dialog that appears</li>
-              </ol>
-              <p className="text-[#6E6E73] mt-4 text-sm">
-                You only need to do this once. After that, macOS remembers your choice.
-              </p>
+            <div className="bg-[#F8F8FA] rounded-2xl p-6 space-y-6">
+              <div>
+                <h3 className="text-[#1D1D1F] font-medium mb-3">
+                  &quot;Notchi&quot; Not Opened — macOS shows a warning popup
+                </h3>
+                <p className="text-[#6E6E73] mb-4 text-sm">
+                  This happens because Notchi is ad-hoc signed for early access testing and not yet notarized with Apple. This is <strong>completely normal</strong> for indie and open-source macOS apps.
+                </p>
+                <div className="bg-white rounded-xl p-4">
+                  <p className="text-[#1D1D1F] font-medium mb-3 text-sm">To open Notchi:</p>
+                  <ol className="space-y-2 text-[#6E6E73] text-sm">
+                    <li>1. Click <strong className="text-[#1D1D1F]">Done</strong> on the popup</li>
+                    <li>2. Open <strong className="text-[#1D1D1F]">System Settings → Privacy & Security</strong></li>
+                    <li>3. Scroll to the bottom and click <strong className="text-[#1D1D1F]">Open Anyway</strong> next to <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">&quot;Notchi&quot; was blocked</code></li>
+                    <li>4. Click <strong className="text-[#1D1D1F]">Open</strong> to launch Notchi</li>
+                  </ol>
+                  <p className="text-[#86868B] mt-3 text-sm italic">
+                    You only need to do this once. After that, macOS remembers your choice.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-[#1D1D1F] font-medium mb-3">
+                  Alternative: Terminal command
+                </h3>
+                <p className="text-[#6E6E73] mb-3 text-sm">
+                  You can also remove the quarantine flag using Terminal:
+                </p>
+                <div className="bg-[#1D1D1F] rounded-lg p-3">
+                  <code className="text-[#10B981] text-sm font-mono">
+                    xattr -cr /Applications/Notchi.app
+                  </code>
+                </div>
+                <p className="text-[#86868B] mt-2 text-xs italic">
+                  Or <code className="bg-white px-1 py-0.5 rounded">xattr -cr ~/Downloads/Notchi.app</code> if opening from Downloads.
+                </p>
+              </div>
+
+              <div className="bg-gradient-to-r from-[#10B981]/10 to-[#3B82F6]/10 rounded-xl p-4 border border-[#10B981]/20">
+                <p className="text-[#1D1D1F] font-medium mb-2 text-sm">Is Notchi safe?</p>
+                <p className="text-[#6E6E73] text-sm">
+                  Yes! Notchi is <strong className="text-[#1D1D1F]">100% open source</strong>, runs <strong className="text-[#1D1D1F]">100% locally</strong> on your Mac, collects <strong className="text-[#1D1D1F]">zero telemetry</strong>, and never uploads your files or screen data. Every line of code is inspectable on{" "}
+                  <a href="https://github.com/DebuggedPro/notchi" target="_blank" rel="noopener noreferrer" className="text-[#3B82F6] hover:underline">GitHub</a>.
+                </p>
+              </div>
             </div>
           </motion.div>
         </div>
