@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
+import { BadgeMascot } from "@/components/Mascot";
 
 function AppleIcon({ className = "" }: { className?: string }) {
   return (
@@ -75,8 +76,8 @@ export default function HowItWorksPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="badge-frosted mb-8 inline-flex">
-              <span className="text-lg">🚀</span>
+            <div className="badge-frosted mb-8 inline-flex items-center gap-2">
+              <BadgeMascot />
               <span>How it works</span>
             </div>
 

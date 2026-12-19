@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
+import { BadgeMascot } from "@/components/Mascot";
 
 function AppleIcon({ className = "" }: { className?: string }) {
   return (
@@ -62,8 +63,8 @@ export default function ChangelogPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="badge-frosted mb-8 inline-flex">
-              <span className="text-lg">📋</span>
+            <div className="badge-frosted mb-8 inline-flex items-center gap-2">
+              <BadgeMascot />
               <span>Changelog</span>
             </div>
 

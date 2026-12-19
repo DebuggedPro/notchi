@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { CloudLeft, CloudRight } from "@/components/Clouds";
+import { BadgeMascot } from "@/components/Mascot";
 
 const sections = [
   {
@@ -45,8 +46,8 @@ export default function DocsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="badge-frosted mb-8 inline-flex">
-              <span className="text-lg">📚</span>
+            <div className="badge-frosted mb-8 inline-flex items-center gap-2">
+              <BadgeMascot />
               <span>Documentation</span>
             </div>
 

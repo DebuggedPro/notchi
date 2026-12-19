@@ -7,6 +7,7 @@ import { CloudLeft, CloudRight } from "@/components/Clouds";
 import NotchDemo from "@/components/NotchDemo";
 import CornerGesturesDemo from "@/components/CornerGesturesDemo";
 import PortalDemo from "@/components/PortalDemo";
+import { BadgeMascot } from "@/components/Mascot";
 
 function AppleIcon({ className = "" }: { className?: string }) {
   return (
@@ -31,8 +32,8 @@ export default function FeaturesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="badge-frosted mb-8 inline-flex">
-              <span className="text-lg">✨</span>
+            <div className="badge-frosted mb-8 inline-flex items-center gap-2">
+              <BadgeMascot />
               <span>Features</span>
             </div>
 

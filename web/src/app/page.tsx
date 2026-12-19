@@ -9,6 +9,7 @@ import NotchDemo from "@/components/NotchDemo";
 import CornerGesturesDemo from "@/components/CornerGesturesDemo";
 import PortalDemo from "@/components/PortalDemo";
 import FAQ from "@/components/FAQ";
+import { FloatingMascot, BadgeMascot } from "@/components/Mascot";
 
 const appIcons = [
   { name: "Finder", emoji: "📁" },
@@ -55,14 +56,14 @@ export default function Home() {
             transition={{ duration: 0.6 }}
             style={{ y: heroY }}
           >
-            {/* Badge */}
+            {/* Badge with Mascot */}
             <motion.div
-              className="badge-frosted mb-8 inline-flex"
+              className="badge-frosted mb-8 inline-flex items-center gap-2"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2 }}
             >
-              <span className="text-lg">✨</span>
+              <BadgeMascot />
               <span>v0.1.1 now available</span>
             </motion.div>
 
@@ -99,17 +100,21 @@ export default function Home() {
             </p>
           </motion.div>
 
-          {/* Interactive Notch Demo */}
-          <motion.div
-            className="mt-16 max-w-4xl mx-auto"
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-          >
-            <NotchDemo />
-          </motion.div>
+          {/* Interactive Notch Demo with Floating Mascot */}
+          <div className="relative mt-16 max-w-4xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.3 }}
+            >
+              <NotchDemo />
+            </motion.div>
+            
+            {/* Floating Mascot beside the demo */}
+            <FloatingMascot className="right-0 md:-right-16 lg:-right-24 top-1/4" />
+          </div>
 
-          {/* Floating Dock Pill */}
+          {/* Floating Dock Pill with Mascot */}
           <motion.div
             className="mt-12 flex justify-center"
             initial={{ opacity: 0, y: 30 }}
@@ -117,7 +122,17 @@ export default function Home() {
             transition={{ duration: 0.5, delay: 0.5 }}
           >
             <div className="dock-pill">
-              {appIcons.slice(0, 6).map((app) => (
+              {/* Mascot in dock */}
+              <div className="dock-icon bg-gradient-to-br from-blue-100 to-purple-100 p-1">
+                <Image
+                  src="/brand/mascot/notchi-wave-160.webp"
+                  alt="Notchi"
+                  width={32}
+                  height={32}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              {appIcons.slice(0, 5).map((app) => (
                 <div key={app.name} className="dock-icon bg-gray-100" title={app.name}>
                   {app.emoji}
                 </div>
@@ -488,24 +503,55 @@ export default function Home() {
             </p>
           </motion.div>
 
-          {/* Feature highlights */}
-          <div className="grid md:grid-cols-3 gap-6 max-w-3xl mx-auto mt-16">
-            {[
-              { icon: "🎵", text: "Media controls with lyrics" },
-              { icon: "🔲", text: "Corner gestures to close" },
-              { icon: "📱", text: "iPhone file transfer" },
-            ].map((item) => (
+          {/* Feature highlights with Mascot */}
+          <div className="relative max-w-3xl mx-auto mt-16">
+            {/* Mascot floating near download */}
+            <motion.div
+              className="absolute -right-4 md:-right-20 -top-20 z-20"
+              initial={{ opacity: 0, scale: 0.8 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.3 }}
+            >
               <motion.div
-                key={item.text}
-                className="bg-white/80 backdrop-blur-sm rounded-2xl p-5 text-center"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+                animate={{
+                  y: [0, -10, 0],
+                  rotate: [0, 5, -5, 0],
+                }}
+                transition={{
+                  duration: 4,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
               >
-                <span className="text-2xl mb-2 block">{item.icon}</span>
-                <span className="text-sm text-[#1D1D1F]">{item.text}</span>
+                <Image
+                  src="/brand/mascot/notchi-wave-320.webp"
+                  alt="Notchi mascot"
+                  width={80}
+                  height={80}
+                  className="drop-shadow-xl"
+                />
               </motion.div>
-            ))}
+            </motion.div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                { icon: "🎵", text: "Media controls with lyrics" },
+                { icon: "🔲", text: "Corner gestures to close" },
+                { icon: "📱", text: "iPhone file transfer" },
+              ].map((item) => (
+                <motion.div
+                  key={item.text}
+                  className="bg-white/80 backdrop-blur-sm rounded-2xl p-5 text-center"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                >
+                  <span className="text-2xl mb-2 block">{item.icon}</span>
+                  <span className="text-sm text-[#1D1D1F]">{item.text}</span>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
