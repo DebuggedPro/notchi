@@ -57,6 +57,14 @@
 	<string>Weather uses an approximate location. A city can be set instead.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Weather uses an approximate location while Notchi is open. A city can be set instead.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Notchi shows today's meetings and workload in the notch when you connect Calendar.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Notchi shows today's meetings and workload in the notch when you connect Calendar. Events stay on this Mac.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Notchi shows reminders due today in the notch when you connect Reminders.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Notchi shows reminders due today in the notch when you connect Reminders. Reminders stay on this Mac.</string>
 	<key>ATSApplicationFontsPath</key>
 	<string>Fonts</string>
 	<key>NSAppTransportSecurity</key>

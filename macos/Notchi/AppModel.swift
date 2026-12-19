@@ -72,6 +72,11 @@ final class AppModel: ObservableObject {
     @Published var cpu = 0.0
     @Published var memoryMB = 0.0
     @Published var page: SettingsPage = .media
+    @Published var notchTab: NotchTab = .today
+    @Published var topCPUApps: [TopCPUApp] = []
+    @Published var todayOverview = TodayOverview()
+    @Published var activityFeed: [ActivityFeedItem] = []
+    @Published var aiAgents: [AIAgentStatus] = []
     @Published var showArrival = false
     @Published var incomingImage: NSImage?
     @Published var incomingEffect: PortalEffect?
@@ -84,12 +89,28 @@ final class AppModel: ObservableObject {
     private(set) var portal: PortalMacController!
     private(set) var face: FaceLockManager!
     private(set) var gestures: CornerGestureManager!
+    private(set) var topCPUMonitor: TopCPUAppsMonitor!
+    private(set) var todayMonitor: TodayOverviewMonitor!
+    private(set) var aiMonitor: AIAgentsMonitor!
     var openSettings: (() -> Void)?
     var openSetup: (() -> Void)?
+    var makeNotchKey: (() -> Void)?
     private var hudToken = 0
     private var cpuSample: (TimeInterval, TimeInterval)?
 
     var hasTrack: Bool { !title.isEmpty && title != "Nothing Playing" }
+
+    var pendingActivityCount: Int {
+        activityFeed.filter(\.urgent).count
+    }
+
+    var activeAIAgents: [AIAgentStatus] {
+        aiAgents.filter(\.working)
+    }
+
+    var cpuSpike: Bool {
+        topCPUApps.contains(where: \.spike)
+    }
 
     var playerContent: PlayerContent {
         PlayerContent(
@@ -120,6 +141,9 @@ final class AppModel: ObservableObject {
         portal = PortalMacController(model: self)
         face = FaceLockManager(model: self)
         gestures = CornerGestureManager(model: self)
+        topCPUMonitor = TopCPUAppsMonitor(model: self)
+        todayMonitor = TodayOverviewMonitor(model: self)
+        aiMonitor = AIAgentsMonitor(model: self)
         refreshEQ()
     }
 
@@ -127,17 +151,24 @@ final class AppModel: ObservableObject {
         player.start()
         activities.start()
         system.start()
+        topCPUMonitor.start()
+        todayMonitor.start()
+        aiMonitor.start()
         if settings.data.portalEnabled { portal.start() }
         face.load()
         gestures.start()
         refreshEQ()
         refreshDiagnostics()
+        rebuildActivityFeed()
     }
 
     func stop() {
         player.stop()
         activities.stop()
         system.stop()
+        topCPUMonitor.stop()
+        todayMonitor.stop()
+        aiMonitor.stop()
         portal.stop()
         face.stop()
         gestures.stop()
@@ -147,6 +178,130 @@ final class AppModel: ObservableObject {
     func toggleIsland() {
         islandExpanded.toggle()
         userCollapsed = !islandExpanded
+    }
+
+    /// Expand the hardware-connected notch and switch to a tab (including Settings).
+    func openNotchTab(_ tab: NotchTab, settingsPage: SettingsPage? = nil) {
+        if let settingsPage { page = settingsPage }
+        notchTab = tab
+        islandExpanded = true
+        userCollapsed = false
+        if tab == .settings {
+            makeNotchKey?()
+        }
+    }
+
+    func openSettingsInNotch(page settingsPage: SettingsPage = .general) {
+        openNotchTab(.settings, settingsPage: settingsPage)
+    }
+
+    func rebuildActivityFeed() {
+        var items: [ActivityFeedItem] = []
+        let now = Date()
+
+        if hasTrack && playing {
+            items.append(ActivityFeedItem(
+                id: "media",
+                symbol: "music.note",
+                title: title,
+                detail: artist.isEmpty ? "Playing" : artist,
+                tint: "pink",
+                urgent: false,
+                timestamp: now
+            ))
+        }
+
+        for timer in timers {
+            let remaining = timer.remaining(at: now)
+            items.append(ActivityFeedItem(
+                id: "timer-\(timer.id.uuidString)",
+                symbol: "timer",
+                title: timer.firing ? "Timer done" : TimeFormat.clock(remaining),
+                detail: timer.firing ? "Needs attention" : "Quick timer",
+                tint: "orange",
+                urgent: timer.firing,
+                timestamp: timer.end
+            ))
+        }
+
+        if portalProgress != nil || (portalRecentTransferUntil.map { $0 > now } ?? false) {
+            items.append(ActivityFeedItem(
+                id: "portal-transfer",
+                symbol: "iphone",
+                title: portalFileName.isEmpty ? "Portal transfer" : FriendlyName.format(portalFileName),
+                detail: portalProgress.map { "\(Int($0 * 100))%" } ?? "Received",
+                tint: "blue",
+                urgent: portalProgress != nil,
+                timestamp: now
+            ))
+        } else if portalConnected {
+            items.append(ActivityFeedItem(
+                id: "portal-link",
+                symbol: "iphone",
+                title: portalPeerName.isEmpty ? "Portal connected" : portalPeerName,
+                detail: "Ready",
+                tint: "blue",
+                urgent: false,
+                timestamp: now
+            ))
+        }
+
+        for agent in aiAgents where agent.working || agent.state == "Thinking" {
+            items.append(ActivityFeedItem(
+                id: "ai-\(agent.id)",
+                symbol: agent.symbol,
+                title: agent.name,
+                detail: agent.tokenTelemetryAvailable ? agent.tokenSummary : "\(agent.state) · \(String(format: "%.0f", agent.cpuPercent))% CPU",
+                tint: "purple",
+                urgent: agent.state == "Thinking" || agent.working,
+                timestamp: agent.started ?? now
+            ))
+        }
+
+        if let next = todayOverview.nextMeeting {
+            let minutes = Int(next.start.timeIntervalSince(now) / 60)
+            if minutes <= 60 {
+                let detail = minutes <= 0 ? "Starting now" : "In \(minutes)m"
+                items.append(ActivityFeedItem(
+                    id: "meeting-\(next.id)",
+                    symbol: "calendar",
+                    title: next.title,
+                    detail: detail,
+                    tint: "green",
+                    urgent: minutes <= 15,
+                    timestamp: next.start
+                ))
+            }
+        }
+
+        for reminder in todayOverview.reminders.prefix(4) {
+            items.append(ActivityFeedItem(
+                id: "reminder-\(reminder.id)",
+                symbol: "checklist",
+                title: reminder.title,
+                detail: reminder.due.map { TimeFormat.lockTime($0) } ?? "Due today",
+                tint: "orange",
+                urgent: reminder.priority > 0 && reminder.priority <= 4,
+                timestamp: reminder.due ?? now
+            ))
+        }
+
+        for app in topCPUApps.prefix(3) where app.cpuPercent >= 25 {
+            items.append(ActivityFeedItem(
+                id: "cpu-\(app.id)",
+                symbol: "cpu",
+                title: app.name,
+                detail: String(format: "%.0f%% CPU · %.0f MB", app.cpuPercent, app.memoryMB),
+                tint: app.spike ? "red" : "gray",
+                urgent: app.spike,
+                timestamp: now
+            ))
+        }
+
+        activityFeed = items.sorted { lhs, rhs in
+            if lhs.urgent != rhs.urgent { return lhs.urgent && !rhs.urgent }
+            return lhs.timestamp > rhs.timestamp
+        }
     }
 
     func showHUD(_ kind: HUDKind) {
@@ -173,8 +328,7 @@ final class AppModel: ObservableObject {
                 }
                 showHUD(.message(reason))
                 lastGestureStatus = reason
-                page = .lockScreen
-                openSettings?()
+                openSettingsInNotch(page: .lockScreen)
             }
             return false
         }
