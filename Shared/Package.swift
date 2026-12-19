@@ -18,6 +18,7 @@ targets.append(.target(name: "PortalLink", dependencies: ["NotchCore"]))
 
 let package = Package(
     name: "NotchiShared",
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: products,
     targets: targets
 )
