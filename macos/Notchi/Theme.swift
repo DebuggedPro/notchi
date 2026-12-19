@@ -186,7 +186,7 @@ enum InteractiveActionTone: Equatable {
         switch self {
         case .focus: return Color.cyan.opacity(0.22)
         case .danger: return Color.red.opacity(0.18)
-        case .accent: return Color.accentColor.opacity(0.28)
+        case .accent: return Color.accentColor.opacity(0.95)
         case .success: return Color.green.opacity(0.22)
         }
     }
