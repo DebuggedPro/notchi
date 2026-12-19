@@ -66,12 +66,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="antialiased">
+    <html lang="en" className={`${inter.variable} overflow-x-clip`}>
+      <body className="overflow-x-clip antialiased">
         <DownloadModalProvider>
           <MascotProvider>
             <Header />
-            <main>{children}</main>
+            <main className="overflow-x-clip">{children}</main>
             <Footer />
             <InstallModal />
           </MascotProvider>

@@ -135,7 +135,7 @@ export default function Home() {
   };
 
   return (
-    <div className="relative">
+    <div className="relative overflow-x-clip">
       {/* ============================================
           HERO SECTION - Sky to Peach Gradient
           ============================================ */}
@@ -213,12 +213,12 @@ export default function Home() {
 
           {/* Floating Dock Pill with Mascot */}
           <motion.div
-            className="mt-12 flex justify-center"
+            className="mt-12 flex max-w-full justify-center overflow-x-clip px-2"
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
           >
-            <div className="dock-pill">
+            <div className="dock-pill max-w-full">
               {/* Mascot in dock */}
               <div className="dock-icon bg-gradient-to-br from-blue-100 to-purple-100 p-1">
                 <Image
@@ -248,13 +248,13 @@ export default function Home() {
       {/* ============================================
           APP MARQUEE - "Works with every app"
           ============================================ */}
-      <section className="pt-4 pb-20 bg-white">
-        <div className="section-container">
-          <div className="flex flex-col md:flex-row items-center gap-8">
-            <p className="text-sm text-[#86868B] whitespace-nowrap">
+      <section className="overflow-x-clip pt-4 pb-20 bg-white">
+        <div className="section-container min-w-0">
+          <div className="flex min-w-0 flex-col md:flex-row items-center gap-8">
+            <p className="shrink-0 text-sm text-[#86868B] whitespace-nowrap">
               Works with every app on<br className="md:hidden" /> your Mac.
             </p>
-            <div className="flex items-center gap-6 overflow-x-auto pb-2 app-strip">
+            <div className="flex min-w-0 max-w-full items-center gap-6 overflow-x-auto pb-2 app-strip">
               {appIcons.map((app) => (
                 <div key={app.name} className="app-strip-item">
                   <Image
@@ -381,7 +381,7 @@ export default function Home() {
           ============================================ */}
       <section className="py-16 bg-white overflow-hidden">
         <div className="px-6 md:px-10 lg:px-[72px]">
-          <div className="flex gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none' }}>
+          <div className="flex max-w-full gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none' }}>
             {/* Card 01: Corner Gestures */}
             <FeatureCard
               number="01"
