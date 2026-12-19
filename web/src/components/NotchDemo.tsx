@@ -385,7 +385,7 @@ function FrostCard({
 }) {
   return (
     <div
-      className={`rounded-[12px] border border-white/[0.11] bg-white/[0.05] ${className}`}
+      className={`notch-clear-card rounded-[12px] border border-white/[0.18] bg-white/[0.07] ${className}`}
     >
       {children}
     </div>
@@ -517,13 +517,13 @@ export default function NotchDemo() {
   const notchFill = isLight
     ? "rgba(255,255,255,0.88)"
     : isGlass
-      ? "rgba(14,15,19,0.92)"
+      ? "rgba(18,22,30,0.42)"
       : "#000000";
 
   const notchClass = isLight
     ? "bg-white/88 backdrop-blur-2xl text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
     : isGlass
-      ? "notch-obsidian-shell text-white"
+      ? "notch-clear-glass-shell text-white"
       : "bg-black text-white";
 
   const secondaryText = isLight ? "text-black/45" : "text-white/55";
@@ -1048,7 +1048,7 @@ export default function NotchDemo() {
                     </div>
 
                     {/* Pill tab switcher */}
-                    <div className="mb-2 flex items-center gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="mb-2 flex items-center gap-1 overflow-x-auto rounded-full bg-white/[0.08] p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       {(
                         [
                           ["today", "Today"],
@@ -1064,7 +1064,7 @@ export default function NotchDemo() {
                           onClick={(e) => handleTab(id, e)}
                           className={`shrink-0 rounded-full px-2.5 py-1.5 text-[10px] font-semibold transition-colors sm:px-3 ${
                             activeTab === id
-                              ? "bg-white/[0.16] text-white"
+                              ? "notch-clear-tab-pill text-white"
                               : "text-white/50 hover:text-white/75"
                           }`}
                         >
@@ -1133,7 +1133,7 @@ export default function NotchDemo() {
                                   exit={{ opacity: 0, height: 0 }}
                                   className="mt-2 overflow-hidden"
                                 >
-                                  <div className="flex items-center gap-2 rounded-[10px] border border-white/[0.11] bg-white/[0.05] px-2.5 py-1.5">
+                                  <div className="flex items-center gap-2 rounded-[10px] border border-white/[0.18] bg-white/[0.07] px-2.5 py-1.5">
                                     <AppGlyph
                                       glyph={selectedHaloApp.glyph}
                                       gradient={selectedHaloApp.gradient}
@@ -1236,7 +1236,7 @@ export default function NotchDemo() {
                             </div>
                           </FrostCard>
 
-                          <div className="flex items-center gap-1.5 rounded-[10px] border border-white/[0.11] bg-white/[0.05] px-2 py-1.5">
+                          <div className="flex items-center gap-1.5 rounded-[10px] border border-white/[0.18] bg-white/[0.07] px-2 py-1.5">
                             <span className="text-[10px] text-[#FF9E47]">💡</span>
                             <p className="truncate text-[10.5px] font-medium text-white/62">
                               Quit idle AI tabs to reclaim ~1.4 GB RAM
@@ -1259,7 +1259,7 @@ export default function NotchDemo() {
                             <span className="ml-auto text-[10.5px] font-bold tabular-nums text-white/70">
                               {cpuLive}% · Mem 41%
                             </span>
-                            <div className="flex rounded-full bg-white/[0.06] p-0.5">
+                            <div className="flex rounded-full bg-white/[0.08] p-0.5">
                               {(["live", "24h", "7d"] as const).map((scope) => (
                                 <button
                                   key={scope}
@@ -1270,7 +1270,7 @@ export default function NotchDemo() {
                                   }}
                                   className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold capitalize ${
                                     cpuScope === scope
-                                      ? "bg-white text-black"
+                                      ? "notch-clear-tab-pill text-white"
                                       : "text-white/70"
                                   }`}
                                 >
@@ -1707,7 +1707,7 @@ export default function NotchDemo() {
                 : "bg-[#F8F8FA] text-[#6E6E73] hover:bg-[#F0F0F2]"
             }`}
           >
-            {t === "liquid-glass" ? "Liquid Glass" : t.charAt(0).toUpperCase() + t.slice(1)}
+            {t === "liquid-glass" ? "Clear iOS Glass" : t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>

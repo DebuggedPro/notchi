@@ -1,6 +1,32 @@
 import AppKit
 import SwiftUI
 
+/// Liquid Glass surface flavor when appearance is `.liquidGlass`.
+/// Persisted via `@AppStorage("notchi.glassStyle")` — Clear iOS Glass is the default.
+enum GlassStyle: String, CaseIterable, Identifiable {
+    case clear
+    case obsidian
+
+    static let storageKey = "notchi.glassStyle"
+    static let defaultRawValue = GlassStyle.clear.rawValue
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .clear: return "Clear iOS Glass"
+        case .obsidian: return "Obsidian"
+        }
+    }
+
+    init(rawStored: String?) {
+        switch rawStored {
+        case GlassStyle.obsidian.rawValue: self = .obsidian
+        default: self = .clear
+        }
+    }
+}
+
 struct Chrome {
     var ink: Color
     var secondary: Color
@@ -13,8 +39,18 @@ struct Chrome {
     /// Single solid glass base color for the notch surface.
     var panelFill: Color
     var isLight: Bool
+    /// True when Clear iOS Liquid Glass needs a soft ink shadow for wallpaper contrast.
+    var needsLegibilityShadow: Bool
+    /// Active tab / segmented control capsule fill.
+    var activePillFill: Color
+    /// Specular rim strength for the active clear-glass pill.
+    var activePillRim: Color
 
-    static func forAppearance(_ appearance: AppearanceKind, lightWallpaper: Bool = false) -> Chrome {
+    static func forAppearance(
+        _ appearance: AppearanceKind,
+        lightWallpaper: Bool = false,
+        glassStyle: GlassStyle = .clear
+    ) -> Chrome {
         if lightWallpaper && appearance != .matteBlack {
             return Chrome(
                 ink: .black.opacity(0.88),
@@ -24,7 +60,10 @@ struct Chrome {
                 stroke: Color.black.opacity(0.09),
                 shadow: .black.opacity(0.14),
                 panelFill: Color.white.opacity(0.62),
-                isLight: true
+                isLight: true,
+                needsLegibilityShadow: false,
+                activePillFill: Color.black.opacity(0.10),
+                activePillRim: Color.black.opacity(0.18)
             )
         }
         switch appearance {
@@ -37,7 +76,10 @@ struct Chrome {
                 stroke: Color.white.opacity(0.11),
                 shadow: .black.opacity(0.35),
                 panelFill: .black,
-                isLight: false
+                isLight: false,
+                needsLegibilityShadow: false,
+                activePillFill: Color.white.opacity(0.16),
+                activePillRim: Color.white.opacity(0.22)
             )
         case .light:
             return Chrome(
@@ -48,21 +90,82 @@ struct Chrome {
                 stroke: Color.black.opacity(0.09),
                 shadow: .black.opacity(0.12),
                 panelFill: Color.white.opacity(0.72),
-                isLight: true
+                isLight: true,
+                needsLegibilityShadow: false,
+                activePillFill: Color.black.opacity(0.10),
+                activePillRim: Color.black.opacity(0.18)
             )
         case .liquidGlass:
-            return Chrome(
-                ink: .white,
-                secondary: .white.opacity(0.74),
-                tint: Color.white.opacity(0.05),
-                useMaterial: true,
-                stroke: Color.white.opacity(0.11),
-                shadow: .black.opacity(0.28),
-                // Deep neutral obsidian — one cohesive solid glass tint over hudWindow material.
-                panelFill: Color(red: 0.055, green: 0.06, blue: 0.075).opacity(0.76),
-                isLight: false
+            switch glassStyle {
+            case .clear:
+                // Crystal-clear Apple Liquid Glass — light-touch veil over hudWindow so wallpaper refracts through.
+                return Chrome(
+                    ink: .white,
+                    secondary: .white.opacity(0.78),
+                    tint: Color.white.opacity(0.07),
+                    useMaterial: true,
+                    stroke: Color.white.opacity(0.28),
+                    shadow: .black.opacity(0.22),
+                    panelFill: Color(white: 0.08).opacity(0.24),
+                    isLight: false,
+                    needsLegibilityShadow: true,
+                    activePillFill: Color.white.opacity(0.20),
+                    activePillRim: Color.white.opacity(0.42)
+                )
+            case .obsidian:
+                return Chrome(
+                    ink: .white,
+                    secondary: .white.opacity(0.74),
+                    tint: Color.white.opacity(0.05),
+                    useMaterial: true,
+                    stroke: Color.white.opacity(0.11),
+                    shadow: .black.opacity(0.28),
+                    // Deep neutral obsidian — optional legacy solid glass tint over hudWindow material.
+                    panelFill: Color(red: 0.055, green: 0.06, blue: 0.075).opacity(0.76),
+                    isLight: false,
+                    needsLegibilityShadow: false,
+                    activePillFill: Color.white.opacity(0.16),
+                    activePillRim: Color.white.opacity(0.22)
+                )
+            }
+        }
+    }
+
+    /// Top → mid → bottom crystal sheen for Clear iOS Glass (subtle refraction plane).
+    var crystalSheen: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: Color.white.opacity(isClearCrystal ? 0.18 : 0.06), location: 0),
+                .init(color: Color.white.opacity(isClearCrystal ? 0.03 : 0.02), location: 0.48),
+                .init(color: Color.white.opacity(isClearCrystal ? 0.08 : 0.04), location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Specular outer rim — bright top-left catch, cool ice sides, soft bottom light.
+    var specularRim: LinearGradient {
+        if isClearCrystal {
+            return LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.48), location: 0),
+                    .init(color: Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), location: 0.42),
+                    .init(color: Color.white.opacity(0.18), location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
+        return LinearGradient(
+            colors: [stroke, stroke.opacity(0.85)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    var isClearCrystal: Bool {
+        useMaterial && needsLegibilityShadow && !isLight
     }
 }
 
@@ -70,13 +173,15 @@ struct Chrome {
 struct LiquidGlassBackdrop: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .hudWindow
     var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+    /// Clear glass stays calm; emphasized materials read as frosted/opaque HUD chrome.
+    var isEmphasized: Bool = false
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
         view.blendingMode = blendingMode
         view.state = .active
-        view.isEmphasized = true
+        view.isEmphasized = isEmphasized
         view.wantsLayer = true
         return view
     }
@@ -85,6 +190,47 @@ struct LiquidGlassBackdrop: NSViewRepresentable {
         nsView.material = material
         nsView.blendingMode = blendingMode
         nsView.state = .active
+        nsView.isEmphasized = isEmphasized
+    }
+}
+
+// MARK: - Native / fallback Liquid Glass surface
+
+/// Applies Apple's native `.glassEffect(.clear)` on macOS 26+ (Swift 6.2+), else clear translucent stack.
+struct NotchLiquidGlassSurface<S: Shape>: View {
+    var chrome: Chrome
+    var glassStyle: GlassStyle
+    var shape: S
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), chrome.useMaterial, glassStyle == .clear {
+            Color.clear
+                .glassEffect(.clear, in: shape)
+        } else {
+            fallbackSurface
+        }
+        #else
+        fallbackSurface
+        #endif
+    }
+
+    private var fallbackSurface: some View {
+        ZStack {
+            if chrome.useMaterial {
+                LiquidGlassBackdrop(
+                    material: .hudWindow,
+                    blendingMode: .behindWindow,
+                    isEmphasized: glassStyle == .obsidian || chrome.isLight
+                )
+            }
+            chrome.panelFill
+            if chrome.isClearCrystal || (chrome.useMaterial && glassStyle == .clear) {
+                chrome.crystalSheen
+                    .allowsHitTesting(false)
+            }
+        }
+        .clipShape(shape)
     }
 }
 
@@ -110,21 +256,57 @@ struct GlassCard: ViewModifier {
 struct FrostedGlassCard: ViewModifier {
     var radius: CGFloat = 14
     var isLight: Bool = false
+    /// Clear iOS frosted inner cards (default for notch dashboard).
+    var clearCrystal: Bool = true
 
     func body(content: Content) -> some View {
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(isLight ? Color.black.opacity(0.04) : Color.white.opacity(0.05))
+                    .fill(fillColor)
+                    .overlay {
+                        if clearCrystal && !isLight {
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.10),
+                                    Color.white.opacity(0.02),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                            .allowsHitTesting(false)
+                        }
+                    }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
-                        isLight ? Color.black.opacity(0.09) : Color.white.opacity(0.11),
+                        LinearGradient(
+                            colors: borderColors,
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
                         lineWidth: 0.8
                     )
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    private var fillColor: Color {
+        if isLight { return Color.black.opacity(0.04) }
+        return clearCrystal ? Color.white.opacity(0.07) : Color.white.opacity(0.05)
+    }
+
+    private var borderColors: [Color] {
+        if isLight {
+            return [Color.black.opacity(0.09), Color.black.opacity(0.09)]
+        }
+        if clearCrystal {
+            return [Color.white.opacity(0.18), Color.white.opacity(0.08)]
+        }
+        return [Color.white.opacity(0.11), Color.white.opacity(0.11)]
     }
 }
 
@@ -133,8 +315,13 @@ extension View {
         modifier(GlassCard(chrome: chrome, radius: radius))
     }
 
-    func frostedGlassCard(radius: CGFloat = 14, isLight: Bool = false) -> some View {
-        modifier(FrostedGlassCard(radius: radius, isLight: isLight))
+    func frostedGlassCard(radius: CGFloat = 14, isLight: Bool = false, clearCrystal: Bool = true) -> some View {
+        modifier(FrostedGlassCard(radius: radius, isLight: isLight, clearCrystal: clearCrystal))
+    }
+
+    /// Soft ink halo so white labels stay sharp over bright wallpapers through clear glass.
+    func clearGlassLegibility(_ enabled: Bool) -> some View {
+        shadow(color: .black.opacity(enabled ? 0.45 : 0), radius: 1.5, y: 0.5)
     }
 }
 

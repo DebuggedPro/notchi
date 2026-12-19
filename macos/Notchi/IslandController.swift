@@ -519,6 +519,7 @@ final class IslandController: NSObject {
 // MARK: - Shape
 
 /// Unified hardware-notch-joined Dynamic Island silhouette with concave top ears and continuous bottom corners.
+/// Expanded bottom corners target 24–28pt continuous squircles for an Apple-grade top-notch silhouette.
 struct NotchShape: Shape {
     var topEarRadius: CGFloat = 10
     var bottomRadius: CGFloat = 18
@@ -532,16 +533,17 @@ struct NotchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let ear = min(topEarRadius, rect.width * 0.12, rect.height * 0.35)
-        let br = min(bottomRadius, (rect.width - ear * 2) * 0.5, rect.height * 0.65)
+        // Keep ears symmetrical and flush with the menu-bar edge; clamp so short HUDs stay crisp.
+        let ear = min(max(topEarRadius, 0), rect.width * 0.118, max(rect.height * 0.34, 6))
+        let br = min(max(bottomRadius, 0), (rect.width - ear * 2) * 0.5, max(rect.height * 0.62, 8))
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        // Top-left concave ear curving inward and down
+        // Top-left concave ear — seamless join into the MacBook menu bar / hardware notch.
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + ear, y: rect.minY + ear),
             control: CGPoint(x: rect.minX + ear, y: rect.minY)
         )
-        // Left edge down to bottom-left corner
+        // Left edge down to bottom-left continuous corner
         path.addLine(to: CGPoint(x: rect.minX + ear, y: rect.maxY - br))
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + ear + br, y: rect.maxY),
@@ -549,14 +551,14 @@ struct NotchShape: Shape {
         )
         // Bottom edge
         path.addLine(to: CGPoint(x: rect.maxX - ear - br, y: rect.maxY))
-        // Bottom-right corner
+        // Bottom-right continuous corner
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX - ear, y: rect.maxY - br),
             control: CGPoint(x: rect.maxX - ear, y: rect.maxY)
         )
         // Right edge up to top-right ear
         path.addLine(to: CGPoint(x: rect.maxX - ear, y: rect.minY + ear))
-        // Top-right concave ear curving outward to top-right edge
+        // Top-right concave ear curving outward to the top edge
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX, y: rect.minY),
             control: CGPoint(x: rect.maxX - ear, y: rect.minY)
@@ -575,10 +577,13 @@ struct IslandView: View {
     var onTogglePin: () -> Void
     var onCollapse: () -> Void
 
+    /// Clear iOS Glass (default) vs optional Obsidian Liquid Glass tint.
+    @AppStorage(GlassStyle.storageKey) private var glassStyleRaw: String = GlassStyle.defaultRawValue
+
     /// Cursor-tracking ambient glass light (smoothly interpolated).
     @State private var cursorInside = false
     @State private var glowUnit = UnitPoint(x: 0.5, y: 0.12)
-    @State private var glowStrength: CGFloat = 0.28
+    @State private var glowStrength: CGFloat = 0.22
 
     /// Local animated silhouette (GPU-composited; window frame stays fixed).
     @State private var animWidth: CGFloat = 186
@@ -591,6 +596,15 @@ struct IslandView: View {
     @Namespace private var tabNamespace
 
     private static let restGlowUnit = UnitPoint(x: 0.5, y: 0.12)
+    /// Expanded continuous bottom corners (24–28pt Apple-grade squircle).
+    private static let expandedBottomRadius: CGFloat = 26
+    private static let expandedEarRadius: CGFloat = 14
+    private static let collapsedBottomRadius: CGFloat = 16
+    private static let collapsedEarRadius: CGFloat = 10
+
+    private var glassStyle: GlassStyle {
+        GlassStyle(rawStored: glassStyleRaw)
+    }
 
     private var metrics: NotchMeasure {
         NotchMeasure.read(NotchScreen.screen(id: model.settings.data.displayID))
@@ -605,7 +619,7 @@ struct IslandView: View {
     }
 
     private var chrome: Chrome {
-        Chrome.forAppearance(model.settings.data.appearance)
+        Chrome.forAppearance(model.settings.data.appearance, glassStyle: glassStyle)
     }
 
     /// Matte Black stays stealth — ambient glow is off / near-invisible.
@@ -617,7 +631,8 @@ struct IslandView: View {
         switch model.settings.data.appearance {
         case .matteBlack: return 0.04
         case .light: return 0.22
-        case .liquidGlass: return 0.55
+        case .liquidGlass:
+            return glassStyle == .clear ? 0.38 : 0.55
         }
     }
 
@@ -625,7 +640,8 @@ struct IslandView: View {
         switch model.settings.data.appearance {
         case .matteBlack: return 0
         case .light: return 0.08
-        case .liquidGlass: return 0.28
+        case .liquidGlass:
+            return glassStyle == .clear ? 0.18 : 0.28
         }
     }
 
@@ -655,8 +671,8 @@ struct IslandView: View {
         .onAppear {
             animWidth = layout.targetWidth
             animHeight = layout.targetHeight
-            earRadius = model.islandExpanded ? 14 : 10
-            bottomRadius = model.islandExpanded ? 24 : 16
+            earRadius = model.islandExpanded ? Self.expandedEarRadius : Self.collapsedEarRadius
+            bottomRadius = model.islandExpanded ? Self.expandedBottomRadius : Self.collapsedBottomRadius
             glowStrength = ambientRestStrength
             syncHitBridge()
         }
@@ -667,51 +683,68 @@ struct IslandView: View {
             animateContentPresence(for: surface)
         }
         .onChange(of: model.settings.data.appearance) { _, _ in
-            withAnimation(.easeOut(duration: 0.22)) {
-                glowStrength = cursorInside ? ambientGlowMaxStrength : ambientRestStrength
-                if !cursorInside { glowUnit = Self.restGlowUnit }
-            }
+            refreshAmbientForChrome()
+        }
+        .onChange(of: glassStyleRaw) { _, _ in
+            refreshAmbientForChrome()
         }
         .onChange(of: animWidth) { _, _ in syncHitBridge() }
         .onChange(of: animHeight) { _, _ in syncHitBridge() }
     }
 
+    private func refreshAmbientForChrome() {
+        withAnimation(.easeOut(duration: 0.22)) {
+            glowStrength = cursorInside ? ambientGlowMaxStrength : ambientRestStrength
+            if !cursorInside { glowUnit = Self.restGlowUnit }
+        }
+    }
+
     private var notchBody: some View {
-        GeometryReader { geo in
+        let shape = NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+        return GeometryReader { geo in
             ZStack(alignment: .top) {
                 if isActiveSurface || showSimulatedHousing {
-                    NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+                    shape
                         .fill(Color.clear)
                         .background {
                             ZStack {
-                                // 1) Native frosted material (Liquid Glass / Light only)
-                                if chrome.useMaterial {
-                                    LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
-                                }
+                                // 1) Native Liquid Glass (macOS 26) or clear translucent hudWindow stack
+                                NotchLiquidGlassSurface(
+                                    chrome: chrome,
+                                    glassStyle: glassStyle,
+                                    shape: shape
+                                )
 
-                                // 2) Cursor-tracking ambient light *behind* the solid glass tint
+                                // 2) Cursor-tracking specular ambient light (refined for clear glass)
                                 if ambientGlowEnabled {
                                     ambientLightLayer(in: geo.size)
                                 }
-
-                                // 3) One cohesive solid glass tint (obsidian / black / frosted white)
-                                chrome.panelFill
                             }
-                            .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+                            .clipShape(shape)
                         }
                         .overlay {
-                            NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+                            // Outer 1px specular glass border
+                            shape
                                 .stroke(
                                     cursorRimStroke(in: geo.size),
-                                    lineWidth: layout.surface == .expanded || layout.surface == .hud ? 0.95 : 0.75
+                                    lineWidth: layout.surface == .expanded || layout.surface == .hud ? 1.0 : 0.8
                                 )
+                        }
+                        .overlay {
+                            // Inner 0.5px rim inset ~1px — curved-glass thickness
+                            if chrome.isClearCrystal {
+                                shape
+                                    .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
+                                    .padding(1)
+                                    .allowsHitTesting(false)
+                            }
                         }
                         .shadow(
                             color: (layout.surface == .expanded || layout.surface == .hud)
-                                ? chrome.shadow.opacity(0.55)
+                                ? chrome.shadow.opacity(chrome.isClearCrystal ? 0.42 : 0.55)
                                 : .clear,
-                            radius: 18,
-                            y: 10
+                            radius: chrome.isClearCrystal ? 16 : 18,
+                            y: chrome.isClearCrystal ? 8 : 10
                         )
                 } else {
                     // Invisible hit target directly over the hardware notch for hover/click.
@@ -721,10 +754,11 @@ struct IslandView: View {
 
                 surfaceContent
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                    .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+                    .clipShape(shape)
+                    .clearGlassLegibility(chrome.needsLegibilityShadow && (layout.surface == .expanded || layout.surface == .hud))
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+            .contentShape(shape)
             .onContinuousHover(coordinateSpace: .local) { phase in
                 handleContinuousHover(phase, in: geo.size)
             }
@@ -754,8 +788,8 @@ struct IslandView: View {
         withAnimation(animation) {
             animWidth = layout.targetWidth
             animHeight = layout.targetHeight
-            earRadius = (layout.surface == .expanded) ? 14 : 10
-            bottomRadius = (layout.surface == .expanded) ? 24 : 16
+            earRadius = (layout.surface == .expanded) ? Self.expandedEarRadius : Self.collapsedEarRadius
+            bottomRadius = (layout.surface == .expanded) ? Self.expandedBottomRadius : Self.collapsedBottomRadius
         }
         syncHitBridge()
     }
@@ -794,15 +828,18 @@ struct IslandView: View {
         let indigo = Color(red: 0.39, green: 0.40, blue: 0.95) // #6366F1
         let coreWhite = Color.white
         let radius = max(size.width, size.height) * 0.72
+        // Clear glass: softer specular glance; Obsidian keeps the richer bloom.
+        let colorScale: CGFloat = chrome.isClearCrystal ? 0.55 : 1.0
+        let whiteScale: CGFloat = chrome.isClearCrystal ? 1.15 : 1.0
 
         return ZStack {
             // Soft indigo wash
             RadialGradient(
                 stops: [
-                    .init(color: indigo.opacity(0.50 * glowStrength), location: 0),
-                    .init(color: indigo.opacity(0.22 * glowStrength), location: 0.28),
-                    .init(color: indigo.opacity(0.08 * glowStrength), location: 0.55),
-                    .init(color: indigo.opacity(0.02 * glowStrength), location: 0.78),
+                    .init(color: indigo.opacity(0.50 * glowStrength * colorScale), location: 0),
+                    .init(color: indigo.opacity(0.22 * glowStrength * colorScale), location: 0.28),
+                    .init(color: indigo.opacity(0.08 * glowStrength * colorScale), location: 0.55),
+                    .init(color: indigo.opacity(0.02 * glowStrength * colorScale), location: 0.78),
                     .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
@@ -813,10 +850,10 @@ struct IslandView: View {
             // Cyan electric bloom
             RadialGradient(
                 stops: [
-                    .init(color: cyan.opacity(0.42 * glowStrength), location: 0),
-                    .init(color: cyan.opacity(0.18 * glowStrength), location: 0.32),
-                    .init(color: cyan.opacity(0.06 * glowStrength), location: 0.58),
-                    .init(color: cyan.opacity(0.015 * glowStrength), location: 0.8),
+                    .init(color: cyan.opacity(0.42 * glowStrength * colorScale), location: 0),
+                    .init(color: cyan.opacity(0.18 * glowStrength * colorScale), location: 0.32),
+                    .init(color: cyan.opacity(0.06 * glowStrength * colorScale), location: 0.58),
+                    .init(color: cyan.opacity(0.015 * glowStrength * colorScale), location: 0.8),
                     .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
@@ -824,18 +861,18 @@ struct IslandView: View {
                 endRadius: radius * 0.85
             )
 
-            // Soft white core
+            // Soft white specular core — light glancing across clear glass
             RadialGradient(
                 stops: [
-                    .init(color: coreWhite.opacity(0.28 * glowStrength), location: 0),
-                    .init(color: coreWhite.opacity(0.12 * glowStrength), location: 0.25),
-                    .init(color: coreWhite.opacity(0.04 * glowStrength), location: 0.55),
-                    .init(color: coreWhite.opacity(0.01 * glowStrength), location: 0.78),
+                    .init(color: coreWhite.opacity(0.28 * glowStrength * whiteScale), location: 0),
+                    .init(color: coreWhite.opacity(0.12 * glowStrength * whiteScale), location: 0.25),
+                    .init(color: coreWhite.opacity(0.04 * glowStrength * whiteScale), location: 0.55),
+                    .init(color: coreWhite.opacity(0.01 * glowStrength * whiteScale), location: 0.78),
                     .init(color: .clear, location: 1)
                 ],
                 center: glowUnit,
                 startRadius: 0,
-                endRadius: radius * 0.38
+                endRadius: radius * (chrome.isClearCrystal ? 0.32 : 0.38)
             )
         }
         .allowsHitTesting(false)
@@ -845,11 +882,32 @@ struct IslandView: View {
     }
 
     private func cursorRimStroke(in size: CGSize) -> some ShapeStyle {
+        let rimRadius = max(size.width, size.height) * 0.95
+
+        if chrome.isClearCrystal {
+            let highlight = Color.white.opacity(0.55)
+            let ice = Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.32)
+            if !ambientGlowEnabled || glowStrength < 0.05 {
+                return AnyShapeStyle(chrome.specularRim)
+            }
+            return AnyShapeStyle(
+                RadialGradient(
+                    colors: [
+                        highlight.opacity(min(1, glowStrength * 1.25)),
+                        ice,
+                        Color.white.opacity(0.18)
+                    ],
+                    center: glowUnit,
+                    startRadius: 0,
+                    endRadius: rimRadius
+                )
+            )
+        }
+
         let base = chrome.stroke
         let highlight = chrome.isLight
             ? Color.black.opacity(0.18)
             : Color(red: 0.70, green: 0.88, blue: 1.0).opacity(0.28)
-        let rimRadius = max(size.width, size.height) * 0.95
 
         if !ambientGlowEnabled || glowStrength < 0.05 {
             return AnyShapeStyle(base)
@@ -1180,7 +1238,16 @@ struct IslandView: View {
                     .background {
                         if model.notchTab == tab {
                             Capsule()
-                                .fill(.white.opacity(0.16))
+                                .fill(chrome.activePillFill)
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(chrome.activePillRim, lineWidth: chrome.isClearCrystal ? 0.9 : 0)
+                                )
+                                .shadow(
+                                    color: chrome.isClearCrystal ? Color.black.opacity(0.28) : .clear,
+                                    radius: 3,
+                                    y: 1
+                                )
                                 .matchedGeometryEffect(id: "notchTabPill", in: tabNamespace)
                         }
                     }
@@ -1189,7 +1256,10 @@ struct IslandView: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(.white.opacity(0.06)))
+        .background(
+            Capsule()
+                .fill(chrome.isClearCrystal ? Color.white.opacity(0.08) : Color.white.opacity(0.06))
+        )
     }
 
     @ViewBuilder

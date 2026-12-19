@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var password = ""
     @State private var passwordAgain = ""
     @State private var appChoices: [AppChoice] = []
+    @AppStorage(GlassStyle.storageKey) private var glassStyleRaw: String = GlassStyle.defaultRawValue
 
     var body: some View {
         Group {
@@ -24,7 +25,7 @@ struct SettingsView: View {
                 }
                 .frame(minWidth: 920, minHeight: 640)
                 .background {
-                    SettingsWindowBackdrop(appearance: settings.data.appearance)
+                    SettingsWindowBackdrop(appearance: settings.data.appearance, glassStyleRaw: glassStyleRaw)
                 }
             }
         }
@@ -178,6 +179,23 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+            }
+            if settings.data.appearance == .liquidGlass {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Glass style").font(embedded ? .subheadline.weight(.semibold) : .headline)
+                    Picker("Glass style", selection: $glassStyleRaw) {
+                        ForEach(GlassStyle.allCases) { style in
+                            Text(style.title).tag(style.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    Text(glassStyleRaw == GlassStyle.clear.rawValue
+                         ? "Crystal-clear iOS Liquid Glass — wallpaper refracts through the notch."
+                         : "Deeper obsidian tint over Liquid Glass material.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             toggle("Simulate notch", $settings.data.simulateNotch)
             toggle("Hover notch to open", $settings.data.notchHoverToOpen)
@@ -762,14 +780,24 @@ struct SettingsView: View {
 
 private struct SettingsWindowBackdrop: View {
     var appearance: AppearanceKind
+    var glassStyleRaw: String = GlassStyle.defaultRawValue
 
     var body: some View {
-        let chrome = Chrome.forAppearance(appearance)
+        let glassStyle = GlassStyle(rawStored: glassStyleRaw)
+        let chrome = Chrome.forAppearance(appearance, glassStyle: glassStyle)
         ZStack {
             if chrome.useMaterial {
-                LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+                LiquidGlassBackdrop(
+                    material: .hudWindow,
+                    blendingMode: .behindWindow,
+                    isEmphasized: glassStyle == .obsidian || chrome.isLight
+                )
             }
             chrome.panelFill
+            if chrome.isClearCrystal {
+                chrome.crystalSheen
+                    .allowsHitTesting(false)
+            }
         }
     }
 }
@@ -827,7 +855,8 @@ struct EQChart: View {
 
 enum SettingIndex {
     static let entries: [(String, SettingsPage)] = [
-        ("Appearance Liquid Glass Light Dark", .general),
+        ("Appearance Liquid Glass Clear iOS Glass Obsidian Matte Black", .general),
+        ("Glass style clear crystal translucent", .general),
         ("Simulate notch external display hover notch to open", .general),
         ("Launch at login", .general),
         ("Haptic strength light hard", .general),
