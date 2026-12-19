@@ -316,7 +316,7 @@ enum EnergyTier: String, Equatable, CaseIterable, Identifiable {
 }
 
 /// Coarse OS pulse grouping so users can see which class of apps is drawing energy.
-enum AppCategory: String, Equatable, CaseIterable, Identifiable {
+enum AppCategory: String, Equatable, Hashable, CaseIterable, Identifiable {
     case aiAssistants
     case devTools
     case browsers
