@@ -692,6 +692,31 @@ enum EnergyMetrics {
     }
 }
 
+/// Per-row Switch / Quit lifecycle — isolated so other apps stay interactive.
+enum AppRowActionState: Equatable {
+    case switching
+    case closing(progress: Double, stepLabel: String)
+    case closed
+    case needsAttention(String)
+
+    var locksRow: Bool {
+        switch self {
+        case .switching, .closing, .closed: return true
+        case .needsAttention: return false
+        }
+    }
+}
+
+/// Snapshot so a closing row can keep rendering after the process drops from live samples.
+struct AppActionSnapshot: Equatable {
+    var key: String
+    var name: String
+    var bundleIdentifier: String?
+    var primaryPID: Int
+    var familyKey: String
+    var isGUI: Bool
+}
+
 struct TopCPUApp: Identifiable, Equatable {
     /// Stable family identity (hash of family key) — does not change across helper PID churn.
     var id: Int
@@ -705,6 +730,9 @@ struct TopCPUApp: Identifiable, Equatable {
     var familyKey: String
     /// Exponentially smoothed energy used for stable ranking (set by the monitor).
     var smoothedEnergyImpact: Double
+
+    /// Stable key for per-row Switch / Quit locking (matches grouped multi-process apps).
+    var actionKey: String { familyKey }
 
     var spike: Bool { cpuPercent >= 60 }
 

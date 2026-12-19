@@ -161,14 +161,9 @@ struct NotchUsageDetailPill: View {
             }
             Spacer(minLength: 0)
             NotchEnergyPill(tier: row.energyTier)
-            Button {
+            InteractiveActionPill(title: "Switch", tone: .focus) {
                 AppIconLookup.activate(bundleIdentifier: row.bundleIdentifier, pid: row.primaryPID)
-            } label: {
-                Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -181,15 +176,7 @@ struct NotchConnectPill: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.accentColor.opacity(0.85)))
-        }
-        .buttonStyle(.plain)
+        InteractiveActionPill(title: title, tone: .accent, compact: false, action: action)
     }
 }
 
@@ -560,8 +547,11 @@ struct NotchActivityTab: View {
 
     private var liveBody: some View {
         let groups = model.appCategoryGroups
-        let apps = model.topCPUApps
-        let totalWeight = max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
+        let apps = model.displayedTopCPUApps(limit: 5)
+        let totalWeight = max(
+            max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01),
+            max(model.topCPUApps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
+        )
         return VStack(alignment: .leading, spacing: 8) {
             if !groups.isEmpty {
                 groupedConsumptionGraph(groups)
@@ -572,7 +562,7 @@ struct NotchActivityTab: View {
                     .foregroundStyle(.white.opacity(0.5))
             } else {
                 VStack(spacing: 3) {
-                    ForEach(apps.prefix(5)) { app in
+                    ForEach(apps) { app in
                         compactCPURow(app, totalWeight: totalWeight)
                     }
                 }
@@ -763,10 +753,13 @@ struct NotchActivityTab: View {
     }
 
     private func compactCPURow(_ app: TopCPUApp, totalWeight: Double) -> some View {
-        let share = CGFloat(min(1, app.consumptionShareWeight / totalWeight))
+        let share = CGFloat(min(1, app.consumptionShareWeight / max(totalWeight, 0.01)))
         let uptime = model.appUsageLive.rows.first(where: {
             $0.bundleIdentifier == app.bundleIdentifier || $0.name == app.name
         })?.sessionUptimeSeconds ?? 0
+        let key = app.actionKey
+        let actionState = model.appActionState(for: key)
+        let rowLocked = actionState?.locksRow == true
         return HStack(spacing: 8) {
             NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 16)
             VStack(alignment: .leading, spacing: 1) {
@@ -780,7 +773,7 @@ struct NotchActivityTab: View {
                         .foregroundStyle(.white.opacity(0.45))
                 }
             }
-            .frame(minWidth: 72, maxWidth: 110, alignment: .leading)
+            .frame(minWidth: 64, maxWidth: 100, alignment: .leading)
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
@@ -795,7 +788,7 @@ struct NotchActivityTab: View {
             Text(EnergyMetrics.formatMemory(app.memoryMB))
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7))
-                .frame(width: 52, alignment: .trailing)
+                .frame(width: 48, alignment: .trailing)
 
             NotchEnergyPill(
                 tier: app.energyTier,
@@ -804,24 +797,71 @@ struct NotchActivityTab: View {
                     : app.energyTier.title
             )
 
-            Button {
-                AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID)
-            } label: {
-                Text("Switch")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(.white.opacity(0.12)))
-            }
-            .buttonStyle(.plain)
+            cpuRowActions(app: app, key: key, state: actionState)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(Color.white.opacity(rowLocked ? 0.07 : 0.04))
         )
+        .overlay(alignment: .bottom) {
+            if case .closing(let progress, _) = actionState {
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: InteractiveActionTone.danger.rimColors,
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(4, proxy.size.width * CGFloat(min(1, progress))), height: 2)
+                }
+                .frame(height: 2)
+                .padding(.horizontal, 8)
+            }
+        }
+        .opacity(rowLocked ? 0.92 : 1)
+        .animation(.easeOut(duration: 0.18), value: actionState)
+    }
+
+    @ViewBuilder
+    private func cpuRowActions(app: TopCPUApp, key: String, state: AppRowActionState?) -> some View {
+        switch state {
+        case .switching:
+            AppRowProgressPill(label: "Opening…", progress: nil, tone: .focus)
+        case .closing(_, let stepLabel):
+            AppRowProgressPill(label: stepLabel, progress: nil, tone: .danger)
+        case .closed:
+            AppRowProgressPill(label: "Closed ✓", progress: 1, tone: .success)
+        case .needsAttention(let message):
+            Text(message)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.orange.opacity(0.9))
+                .lineLimit(1)
+                .frame(minWidth: 72, alignment: .trailing)
+        case .none:
+            HStack(spacing: 4) {
+                InteractiveActionPill(title: "Switch", tone: .focus) {
+                    model.switchToApp(
+                        key: key,
+                        bundleIdentifier: app.bundleIdentifier,
+                        pid: app.primaryPID,
+                        name: app.name
+                    )
+                }
+                InteractiveActionPill(title: "Quit", tone: .danger) {
+                    model.quitApp(
+                        key: key,
+                        bundleIdentifier: app.bundleIdentifier,
+                        pid: app.primaryPID,
+                        name: app.name,
+                        isGUI: app.isGUI
+                    )
+                }
+            }
+        }
     }
 
     private func usageRow(_ row: AppUsageSummaryRow, maxSeconds: Double, showDailyAvg: Bool) -> some View {
@@ -1033,6 +1073,8 @@ struct NotchAITab: View {
 
     private func agentTile(_ agent: AIAgentStatus) -> some View {
         let hovering = hoveredAgentID == agent.id
+        let actionState = model.appActionState(for: agent.id)
+        let rowLocked = actionState?.locksRow == true
         let runtime = model.aiRuntimeOverlays[agent.id]
         let todaySeconds = runtime?.0 ?? 0
         let weekSeconds = runtime?.1 ?? 0
@@ -1049,9 +1091,7 @@ struct NotchAITab: View {
             }
             return agent.resourceSubtitle
         }()
-        return Button {
-            AppIconLookup.activate(bundleIdentifier: agent.bundleIdentifier, pid: nil)
-        } label: {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
                 ZStack(alignment: .topTrailing) {
                     NotchAppIcon(bundleIdentifier: agent.bundleIdentifier, name: agent.name, size: 20)
@@ -1070,9 +1110,6 @@ struct NotchAITab: View {
                             .lineLimit(1)
                         NotchEnergyPill(tier: agent.energyTier, label: agent.energyPillLabel)
                         Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.forward")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white.opacity(hovering ? 0.75 : 0.28))
                     }
                     Text("\(EnergyMetrics.formatMemory(agent.memoryMB)) · \(runtimeLabel)")
                         .font(.system(size: 9.5))
@@ -1080,22 +1117,58 @@ struct NotchAITab: View {
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-            .contentShape(Rectangle())
+
+            agentTileActions(agent: agent, state: actionState)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(hovering ? 0.1 : 0.06))
+                .fill(Color.white.opacity(hovering || rowLocked ? 0.1 : 0.06))
+        )
+        .luminousHoverChrome(
+            tone: .focus,
+            hovering: hovering && !rowLocked,
+            enabled: !rowLocked,
+            cornerRadius: 10,
+            shape: .rounded
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8)
+                .strokeBorder(Color.white.opacity(hovering ? 0 : 0.08), lineWidth: 0.8)
         )
-        .onHover { hovering in
-            hoveredAgentID = hovering ? agent.id : (hoveredAgentID == agent.id ? nil : hoveredAgentID)
+        .opacity(rowLocked ? 0.92 : 1)
+        .onHover { isInside in
+            hoveredAgentID = isInside ? agent.id : (hoveredAgentID == agent.id ? nil : hoveredAgentID)
+        }
+        .notchPointingHand(enabled: !rowLocked)
+        .animation(.easeOut(duration: 0.16), value: actionState)
+    }
+
+    @ViewBuilder
+    private func agentTileActions(agent: AIAgentStatus, state: AppRowActionState?) -> some View {
+        switch state {
+        case .switching:
+            AppRowProgressPill(label: "Opening…", progress: nil, tone: .focus)
+        case .closing(_, let stepLabel):
+            AppRowProgressPill(label: stepLabel, progress: nil, tone: .danger)
+        case .closed:
+            AppRowProgressPill(label: "Closed ✓", progress: 1, tone: .success)
+        case .needsAttention(let message):
+            Text(message)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.orange.opacity(0.9))
+                .lineLimit(1)
+        case .none:
+            HStack(spacing: 4) {
+                InteractiveActionPill(title: "Switch", tone: .focus) {
+                    model.switchToAIAgent(agent)
+                }
+                InteractiveActionPill(title: "Quit", tone: .danger) {
+                    model.quitAIAgent(agent)
+                }
+            }
         }
     }
 }

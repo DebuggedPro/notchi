@@ -85,6 +85,8 @@ final class AppModel: ObservableObject {
     @Published var appUsageRevision: UInt64 = 0
     /// AI agent id → (24h running seconds, 7d running seconds)
     @Published var aiRuntimeOverlays: [String: (Double, Double)] = [:]
+    /// Per-app Switch / Quit in-flight state — keyed by family / agent id so only that row locks.
+    @Published var appActionStates: [String: AppRowActionState] = [:]
     @Published var showArrival = false
     @Published var incomingImage: NSImage?
     @Published var incomingEffect: PortalEffect?
@@ -106,6 +108,8 @@ final class AppModel: ObservableObject {
     var makeNotchKey: (() -> Void)?
     private var hudToken = 0
     private var cpuSample: (TimeInterval, TimeInterval)?
+    private var appActionTasks: [String: Task<Void, Never>] = [:]
+    private var appActionSnapshots: [String: AppActionSnapshot] = [:]
 
     var hasTrack: Bool { !title.isEmpty && title != "Nothing Playing" }
 
@@ -461,5 +465,190 @@ final class AppModel: ObservableObject {
         case "browser": return ["safari", "chrome", "arc", "firefox"]
         default: return [sourceKey]
         }
+    }
+
+    // MARK: - Per-row Switch / Quit lifecycle
+
+    func actionKey(bundleIdentifier: String?, pid: Int?, name: String?) -> String {
+        if let bundleIdentifier, !bundleIdentifier.isEmpty {
+            return AppFamily.key(name: name ?? "", bundleIdentifier: bundleIdentifier)
+        }
+        if let name, !name.isEmpty {
+            return AppFamily.key(name: name, bundleIdentifier: nil)
+        }
+        if let pid {
+            return "pid-\(pid)"
+        }
+        return "unknown"
+    }
+
+    func appActionState(for key: String) -> AppRowActionState? {
+        appActionStates[key]
+    }
+
+    /// Live CPU rows plus any in-flight ghosts so Closed / Closing stay visible briefly.
+    func displayedTopCPUApps(limit: Int = 5) -> [TopCPUApp] {
+        var apps = topCPUApps
+        let liveKeys = Set(apps.map(\.familyKey))
+        for (key, state) in appActionStates {
+            guard !liveKeys.contains(key) else { continue }
+            switch state {
+            case .closing, .closed, .needsAttention:
+                if let snap = appActionSnapshots[key] {
+                    var hasher = Hasher()
+                    hasher.combine(key)
+                    let stableID = abs(hasher.finalize())
+                    apps.append(TopCPUApp(
+                        id: stableID == 0 ? snap.primaryPID : stableID,
+                        name: snap.name,
+                        bundleIdentifier: snap.bundleIdentifier,
+                        cpuPercent: 0,
+                        memoryMB: 0,
+                        isGUI: snap.isGUI,
+                        primaryPID: snap.primaryPID,
+                        familyKey: snap.familyKey,
+                        smoothedEnergyImpact: 0
+                    ))
+                }
+            case .switching:
+                break
+            }
+        }
+        return Array(apps.prefix(limit))
+    }
+
+    func switchToApp(
+        key: String,
+        bundleIdentifier: String?,
+        pid: Int?,
+        name: String? = nil
+    ) {
+        if let existing = appActionStates[key], existing.locksRow { return }
+        rememberSnapshot(key: key, name: name ?? "App", bundleIdentifier: bundleIdentifier, pid: pid ?? 0, isGUI: true)
+        appActionTasks[key]?.cancel()
+        setAppAction(key, .switching)
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            AppIconLookup.activate(bundleIdentifier: bundleIdentifier, pid: pid)
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+            self.clearAppAction(key)
+        }
+        appActionTasks[key] = task
+    }
+
+    func quitApp(
+        key: String,
+        bundleIdentifier: String?,
+        pid: Int?,
+        name: String,
+        isGUI: Bool = true
+    ) {
+        if let existing = appActionStates[key], existing.locksRow { return }
+        rememberSnapshot(key: key, name: name, bundleIdentifier: bundleIdentifier, pid: pid ?? 0, isGUI: isGUI)
+        appActionTasks[key]?.cancel()
+        setAppAction(key, .closing(progress: 0.2, stepLabel: "Requesting quit…"))
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let targets = AppIconLookup.quitMatching(
+                bundleIdentifier: bundleIdentifier,
+                pid: pid,
+                name: name
+            )
+            let trackedPIDs = targets.isEmpty && pid != nil ? [pid!] : targets
+
+            let pollNanos: UInt64 = 150_000_000
+            let maxTicks = 40 // ~6s
+            struct CloseMilestone {
+                var tick: Int
+                var progress: Double
+                var label: String
+            }
+            let milestones: [CloseMilestone] = [
+                CloseMilestone(tick: 0, progress: 0.2, label: "Requesting quit…"),
+                CloseMilestone(tick: 4, progress: 0.45, label: "Closing…"),
+                CloseMilestone(tick: 12, progress: 0.7, label: "Closing…"),
+                CloseMilestone(tick: 24, progress: 0.9, label: "Finishing…"),
+                CloseMilestone(tick: 36, progress: 0.95, label: "Finishing…")
+            ]
+
+            for tick in 0..<maxTicks {
+                guard !Task.isCancelled else { return }
+                if let milestone = milestones.last(where: { $0.tick <= tick }) {
+                    self.setAppAction(key, .closing(progress: milestone.progress, stepLabel: milestone.label))
+                }
+                if AppIconLookup.allTerminated(pids: trackedPIDs, bundleIdentifier: bundleIdentifier, name: name) {
+                    self.setAppAction(key, .closed)
+                    self.topCPUMonitor.sampleNow()
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    guard !Task.isCancelled else { return }
+                    self.clearAppAction(key)
+                    return
+                }
+                try? await Task.sleep(nanoseconds: pollNanos)
+            }
+
+            // Still alive — likely a save sheet / blocked quit.
+            self.setAppAction(key, .needsAttention("Waiting on app…"))
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            self.clearAppAction(key)
+        }
+        appActionTasks[key] = task
+    }
+
+    func switchToAIAgent(_ agent: AIAgentStatus) {
+        switchToApp(
+            key: agent.id,
+            bundleIdentifier: agent.bundleIdentifier,
+            pid: nil,
+            name: agent.name
+        )
+    }
+
+    func quitAIAgent(_ agent: AIAgentStatus) {
+        quitApp(
+            key: agent.id,
+            bundleIdentifier: agent.bundleIdentifier,
+            pid: nil,
+            name: agent.name,
+            isGUI: true
+        )
+    }
+
+    private func setAppAction(_ key: String, _ state: AppRowActionState?) {
+        // Reassign the whole dictionary so @Published notifies observers.
+        var next = appActionStates
+        if let state {
+            next[key] = state
+        } else {
+            next.removeValue(forKey: key)
+        }
+        appActionStates = next
+    }
+
+    private func rememberSnapshot(
+        key: String,
+        name: String,
+        bundleIdentifier: String?,
+        pid: Int,
+        isGUI: Bool
+    ) {
+        appActionSnapshots[key] = AppActionSnapshot(
+            key: key,
+            name: name,
+            bundleIdentifier: bundleIdentifier,
+            primaryPID: pid,
+            familyKey: key,
+            isGUI: isGUI
+        )
+    }
+
+    private func clearAppAction(_ key: String) {
+        setAppAction(key, nil)
+        appActionTasks[key] = nil
+        appActionSnapshots[key] = nil
     }
 }
