@@ -32,8 +32,9 @@ jobs:
 
       - name: Install dmgbuild
         run: |
-          python3 -m pip install --user dmgbuild
-          echo "$(python3 -c 'import site; print(site.USER_BASE)')/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/dmgbuild-venv"
+          "$RUNNER_TEMP/dmgbuild-venv/bin/pip" install dmgbuild
+          echo "$RUNNER_TEMP/dmgbuild-venv/bin" >> "$GITHUB_PATH"
 
       - name: Build DMG and ZIP
         run: ./scripts/build-dmg.sh
