@@ -345,6 +345,13 @@ struct IslandView: View {
     var onTogglePin: () -> Void
     var onCollapse: () -> Void
 
+    /// Cursor-tracking ambient glass light (smoothly interpolated).
+    @State private var cursorInside = false
+    @State private var glowUnit = UnitPoint(x: 0.5, y: 0.12)
+    @State private var glowStrength: CGFloat = 0.28
+
+    private static let restGlowUnit = UnitPoint(x: 0.5, y: 0.12)
+
     private var metrics: NotchMeasure {
         NotchMeasure.read(NotchScreen.screen(id: model.settings.data.displayID))
     }
@@ -369,60 +376,187 @@ struct IslandView: View {
         Chrome.forAppearance(model.settings.data.appearance)
     }
 
-    var body: some View {
-        ZStack(alignment: .top) {
-            if isActiveSurface || showSimulatedHousing {
-                NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
-                    .fill(Color.clear)
-                    .background {
-                        ZStack {
-                            if chrome.useMaterial {
-                                LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
-                            }
-                            chrome.panelFill
-                        }
-                        .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
-                    }
-                    .overlay {
-                        if model.islandExpanded || model.hud != nil {
-                            NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.white.opacity(0.22),
-                                            Color.white.opacity(0.04),
-                                            Color.white.opacity(0.12)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 0.9
-                                )
-                        } else {
-                            NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
-                                .stroke(Color.white.opacity(0.11), lineWidth: 0.75)
-                        }
-                    }
-            } else {
-                // Invisible hit target directly over the hardware notch for hover/click.
-                NotchShape(topEarRadius: 8, bottomRadius: 14)
-                    .fill(Color.black.opacity(0.001))
-            }
+    /// Matte Black stays stealth — ambient glow is off / near-invisible.
+    private var ambientGlowEnabled: Bool {
+        model.settings.data.appearance != .matteBlack
+    }
 
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+    private var ambientGlowMaxStrength: CGFloat {
+        switch model.settings.data.appearance {
+        case .matteBlack: return 0.04
+        case .light: return 0.22
+        case .liquidGlass: return 0.55
+        }
+    }
+
+    private var ambientRestStrength: CGFloat {
+        switch model.settings.data.appearance {
+        case .matteBlack: return 0
+        case .light: return 0.08
+        case .liquidGlass: return 0.28
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                if isActiveSurface || showSimulatedHousing {
+                    NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+                        .fill(Color.clear)
+                        .background {
+                            ZStack {
+                                // 1) Native frosted material (Liquid Glass / Light only)
+                                if chrome.useMaterial {
+                                    LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+                                }
+
+                                // 2) Cursor-tracking ambient light *behind* the solid glass tint
+                                if ambientGlowEnabled {
+                                    ambientLightLayer(in: geo.size)
+                                }
+
+                                // 3) One cohesive solid glass tint (obsidian / black / frosted white)
+                                chrome.panelFill
+                            }
+                            .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+                        }
+                        .overlay {
+                            NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius)
+                                .stroke(cursorRimStroke(in: geo.size), lineWidth: model.islandExpanded || model.hud != nil ? 0.95 : 0.75)
+                        }
+                } else {
+                    // Invisible hit target directly over the hardware notch for hover/click.
+                    NotchShape(topEarRadius: 8, bottomRadius: 14)
+                        .fill(Color.black.opacity(0.001))
+                }
+
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .clipShape(NotchShape(topEarRadius: earRadius, bottomRadius: bottomRadius))
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                handleContinuousHover(phase, in: geo.size)
+            }
+            .onTapGesture {
+                if model.hud == nil && !model.islandExpanded {
+                    onTogglePin()
+                }
+            }
+            .onAppear {
+                glowStrength = ambientRestStrength
+                if !cursorInside { glowUnit = Self.restGlowUnit }
+            }
+            .onChange(of: model.settings.data.appearance) { _, _ in
+                withAnimation(.easeOut(duration: 0.22)) {
+                    glowStrength = cursorInside ? ambientGlowMaxStrength : ambientRestStrength
+                    if !cursorInside { glowUnit = Self.restGlowUnit }
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if model.hud == nil && !model.islandExpanded {
-                onTogglePin()
-            }
-        }
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.notchTab)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.islandExpanded)
         .animation(.easeInOut(duration: 0.25), value: model.settings.data.appearance)
+    }
+
+    // MARK: - Ambient glass light
+
+    private func ambientLightLayer(in size: CGSize) -> some View {
+        let cyan = Color(red: 0.22, green: 0.74, blue: 0.97) // #38BDF8
+        let indigo = Color(red: 0.39, green: 0.40, blue: 0.95) // #6366F1
+        let coreWhite = Color.white
+        let radius = max(size.width, size.height) * 0.72
+
+        return ZStack {
+            // Soft indigo wash
+            RadialGradient(
+                colors: [
+                    indigo.opacity(0.55 * glowStrength),
+                    indigo.opacity(0.12 * glowStrength),
+                    Color.clear
+                ],
+                center: glowUnit,
+                startRadius: 0,
+                endRadius: radius * 1.15
+            )
+            .blur(radius: 28)
+
+            // Cyan electric bloom
+            RadialGradient(
+                colors: [
+                    cyan.opacity(0.48 * glowStrength),
+                    cyan.opacity(0.10 * glowStrength),
+                    Color.clear
+                ],
+                center: glowUnit,
+                startRadius: 0,
+                endRadius: radius * 0.85
+            )
+            .blur(radius: 18)
+
+            // Soft white core
+            RadialGradient(
+                colors: [
+                    coreWhite.opacity(0.32 * glowStrength),
+                    coreWhite.opacity(0.06 * glowStrength),
+                    Color.clear
+                ],
+                center: glowUnit,
+                startRadius: 0,
+                endRadius: radius * 0.38
+            )
+            .blur(radius: 10)
+        }
+        .allowsHitTesting(false)
+        .opacity(chrome.isLight ? 0.55 : 1)
+    }
+
+    private func cursorRimStroke(in size: CGSize) -> some ShapeStyle {
+        let base = chrome.stroke
+        let highlight = chrome.isLight
+            ? Color.black.opacity(0.18)
+            : Color(red: 0.70, green: 0.88, blue: 1.0).opacity(0.28)
+        let rimRadius = max(size.width, size.height) * 0.95
+
+        if !ambientGlowEnabled || glowStrength < 0.05 {
+            return AnyShapeStyle(base)
+        }
+
+        return AnyShapeStyle(
+            RadialGradient(
+                colors: [
+                    highlight.opacity(min(1, glowStrength * 1.15)),
+                    base,
+                    base.opacity(0.85)
+                ],
+                center: glowUnit,
+                startRadius: 0,
+                endRadius: rimRadius
+            )
+        )
+    }
+
+    private func handleContinuousHover(_ phase: HoverPhase, in size: CGSize) {
+        switch phase {
+        case .active(let point):
+            let unit = UnitPoint(
+                x: min(1, max(0, point.x / max(size.width, 1))),
+                y: min(1, max(0, point.y / max(size.height, 1)))
+            )
+            cursorInside = true
+            withAnimation(.easeOut(duration: 0.18)) {
+                glowUnit = unit
+                glowStrength = ambientGlowMaxStrength
+            }
+        case .ended:
+            cursorInside = false
+            withAnimation(.easeOut(duration: 0.45)) {
+                glowUnit = Self.restGlowUnit
+                glowStrength = ambientRestStrength
+            }
+        }
     }
 
     @ViewBuilder

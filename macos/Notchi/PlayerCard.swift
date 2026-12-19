@@ -63,7 +63,7 @@ struct PlayerCard: View {
         .foregroundStyle(chrome.ink)
         .background {
             if style == .island {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.07))
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.05))
             }
         }
         .modifier(ConditionalGlassCard(enabled: style != .island, chrome: chrome, radius: style == .mini ? 22 : 28))
@@ -74,14 +74,7 @@ struct PlayerCard: View {
             .overlay {
                 if style == .island {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.35), .white.opacity(0.02), .white.opacity(0.18)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.9
-                        )
+                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.85)
                 }
             }
             .rotation3DEffect(.degrees(style == .island ? artTilt : 0), axis: (x: 0.15, y: 1, z: 0), perspective: 0.55)
