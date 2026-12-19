@@ -65,15 +65,57 @@ final class NotchLayoutState: ObservableObject {
 }
 
 /// `NSHostingView` that ignores hits outside the live notch silhouette.
+/// Tracking area + mouse-moved forwarding keeps SwiftUI `.onHover` reliable on a non-activating panel.
 @MainActor
 private final class PassthroughHostingView<Content: View>: NSHostingView<Content> {
     var hitBridge: NotchHitBridge?
+    private var hoverTrackingArea: NSTrackingArea?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let bridge = hitBridge else { return super.hitTest(point) }
         let live = bridge.windowRect.insetBy(dx: -4, dy: -4)
         guard live.width > 1, live.height > 1, live.contains(point) else { return nil }
         return super.hitTest(point)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.acceptsMouseMovedEvents = true
+        window?.ignoresMouseEvents = false
+        refreshHoverTracking()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        refreshHoverTracking()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        // Ensure nested SwiftUI hover targets receive continuous mouse-moved while the panel is non-activating.
+        self.nextResponder?.mouseMoved(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        NotchPointerCursor.reset()
+    }
+
+    private func refreshHoverTracking() {
+        if let hoverTrackingArea {
+            removeTrackingArea(hoverTrackingArea)
+            self.hoverTrackingArea = nil
+        }
+        let options: NSTrackingArea.Options = [
+            .activeAlways,
+            .mouseMoved,
+            .mouseEnteredAndExited,
+            .inVisibleRect,
+            .enabledDuringMouseDrag
+        ]
+        let area = NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverTrackingArea = area
     }
 }
 
@@ -198,12 +240,12 @@ private enum NotchSizeCalculator {
             if !model.todayOverview.calendarAuthorized || !model.todayOverview.remindersAuthorized { h += 34 }
             if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
-            // Scope + icon halo (~70) + summary/chart (~110) + rows (~32 each) + tip (~28)
-            h += 70 + 110 + CGFloat(min(5, max(1, model.topCPUApps.count)) * 32) + 28
+            // Scope + icon halo (~70) + summary/chart (~110) + rows (~38 each with Switch/Quit) + tip (~28)
+            h += 70 + 110 + CGFloat(min(5, max(1, model.topCPUApps.count)) * 38) + 28
         case .ai:
-            // Compact header (~74) + 2-col tiles (~56 each row) + tip (~28)
+            // Compact header (~74) + 2-col tiles (~78 each row with Switch/Quit) + tip (~28)
             let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
-            h += 74 + rows * 56 + 28
+            h += 74 + rows * 78 + 28
             if model.aiAgents.isEmpty { h += 20 }
         case .media:
             h += model.hasTrack ? (model.showLyrics ? 230 : 180) : 96
@@ -285,6 +327,9 @@ final class IslandController: NSObject {
         panel.hasShadow = false
         panel.isMovable = false
         panel.becomesKeyOnlyIfNeeded = true
+        // Required for SwiftUI `.onHover` / luminous action pills inside a non-activating panel.
+        panel.acceptsMouseMovedEvents = true
+        panel.ignoresMouseEvents = false
 
         let host = PassthroughHostingView(rootView: IslandView(
             model: model,
@@ -1072,18 +1117,10 @@ struct IslandView: View {
             Spacer()
 
             if model.settings.data.showFocus {
-                Button {
+                FocusTogglePill(isOn: model.focusOn) {
                     model.settings.data.focusManual.toggle()
                     model.system.refreshFocus()
-                } label: {
-                    Image(systemName: model.focusOn ? "moon.fill" : "moon")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(model.focusOn ? Color.purple : .white.opacity(0.65))
-                        .frame(width: 24, height: 22)
-                        .background(Capsule().fill(.white.opacity(model.focusOn ? 0.18 : 0.08)))
                 }
-                .buttonStyle(.plain)
-                .help("Toggle Focus")
             }
 
             Button {

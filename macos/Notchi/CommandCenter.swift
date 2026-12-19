@@ -45,6 +45,11 @@ final class TopCPUAppsMonitor {
         timer = nil
     }
 
+    /// Immediate refresh after Quit confirms termination (does not block other rows).
+    func sampleNow() {
+        sample()
+    }
+
     private func sample() {
         guard !inFlight else { return }
         inFlight = true
@@ -1060,22 +1065,103 @@ enum AppIconLookup {
     static func activate(bundleIdentifier: String?, pid: Int?) {
         let apps = NSWorkspace.shared.runningApplications
         if let pid, let app = apps.first(where: { Int($0.processIdentifier) == pid }) {
-            app.activate()
+            app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
             return
         }
         if let bundleIdentifier, let app = apps.first(where: { $0.bundleIdentifier == bundleIdentifier }) {
-            app.activate()
+            app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            return
+        }
+        if let bundleIdentifier,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) {
+            NSWorkspace.shared.open(url)
         }
     }
 
     static func quit(bundleIdentifier: String?, pid: Int?) {
+        _ = quitMatching(bundleIdentifier: bundleIdentifier, pid: pid, name: nil)
+    }
+
+    /// Graceful terminate for every matching PID; SIGTERM for CLI/daemon processes without an app object.
+    /// Returns the PIDs that were targeted so callers can poll termination.
+    @discardableResult
+    static func quitMatching(bundleIdentifier: String?, pid: Int?, name: String?) -> [Int] {
+        let matches = matchingApplications(bundleIdentifier: bundleIdentifier, pid: pid, name: name)
+        var pids = Set(matches.map { Int($0.processIdentifier) })
+        for app in matches {
+            // Graceful only — never forceTerminate (allows Save sheets).
+            _ = app.terminate()
+        }
+
+        // CLI / daemon processes (ollama, codex, …) may only exist as raw PIDs.
+        let cliPIDs = cliProcessPIDs(matchingName: name, bundleIdentifier: bundleIdentifier)
+        for cliPID in cliPIDs where !pids.contains(cliPID) {
+            kill(pid_t(cliPID), SIGTERM)
+            pids.insert(cliPID)
+        }
+
+        if pids.isEmpty, let pid {
+            if let app = NSWorkspace.shared.runningApplications.first(where: { Int($0.processIdentifier) == pid }) {
+                _ = app.terminate()
+            } else {
+                kill(pid_t(pid), SIGTERM)
+            }
+            pids.insert(pid)
+        }
+        return Array(pids)
+    }
+
+    static func matchingApplications(bundleIdentifier: String?, pid: Int?, name: String?) -> [NSRunningApplication] {
         let apps = NSWorkspace.shared.runningApplications
-        if let pid, let app = apps.first(where: { Int($0.processIdentifier) == pid }) {
-            app.terminate()
-            return
+        let family = AppFamily.key(name: name ?? "", bundleIdentifier: bundleIdentifier)
+        var matched = apps.filter { app in
+            let appFamily = AppFamily.key(name: app.localizedName ?? "", bundleIdentifier: app.bundleIdentifier)
+            if !family.isEmpty, appFamily == family { return true }
+            if let bundleIdentifier, let appBundle = app.bundleIdentifier, appBundle == bundleIdentifier {
+                return true
+            }
+            return false
         }
-        if let bundleIdentifier, let app = apps.first(where: { $0.bundleIdentifier == bundleIdentifier }) {
-            app.terminate()
+        if matched.isEmpty, let pid {
+            matched = apps.filter { Int($0.processIdentifier) == pid }
         }
+        if matched.isEmpty, let name, !name.isEmpty {
+            matched = apps.filter {
+                ($0.localizedName ?? "").localizedCaseInsensitiveCompare(name) == .orderedSame
+            }
+        }
+        return matched
+    }
+
+    static func allTerminated(pids: [Int], bundleIdentifier: String?, name: String?) -> Bool {
+        if pids.isEmpty {
+            return matchingApplications(bundleIdentifier: bundleIdentifier, pid: nil, name: name).isEmpty
+                && cliProcessPIDs(matchingName: name, bundleIdentifier: bundleIdentifier).isEmpty
+        }
+        for pid in pids {
+            if let app = NSWorkspace.shared.runningApplications.first(where: { Int($0.processIdentifier) == pid }) {
+                if !app.isTerminated { return false }
+                continue
+            }
+            // kill(pid, 0) == 0 means the process still exists.
+            if kill(pid_t(pid), 0) == 0 { return false }
+        }
+        return true
+    }
+
+    private static func cliProcessPIDs(matchingName: String?, bundleIdentifier: String?) -> [Int] {
+        let haystack = [
+            matchingName?.lowercased() ?? "",
+            bundleIdentifier?.lowercased() ?? ""
+        ].joined(separator: " ")
+        let needles = ["ollama", "codex", "claude", "cursor-agent"]
+        guard needles.contains(where: { haystack.contains($0) }) else { return [] }
+        return ProcessList.aiMatches()
+            .filter { hit in
+                if let matchingName, hit.name.localizedCaseInsensitiveContains(matchingName) { return true }
+                if haystack.contains(hit.id) { return true }
+                return false
+            }
+            .map(\.pid)
     }
 }
