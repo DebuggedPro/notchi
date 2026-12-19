@@ -4,22 +4,27 @@ import SwiftUI
 struct Chrome {
     var ink: Color
     var secondary: Color
+    /// Subtle inner-card fill (never a competing tinted wash).
     var tint: Color
     var useMaterial: Bool
+    /// Uniform hairline border for cards / notch rim base.
     var stroke: Color
     var shadow: Color
+    /// Single solid glass base color for the notch surface.
     var panelFill: Color
+    var isLight: Bool
 
     static func forAppearance(_ appearance: AppearanceKind, lightWallpaper: Bool = false) -> Chrome {
         if lightWallpaper && appearance != .matteBlack {
             return Chrome(
                 ink: .black.opacity(0.88),
                 secondary: .black.opacity(0.55),
-                tint: .white.opacity(0.42),
+                tint: Color.black.opacity(0.04),
                 useMaterial: true,
-                stroke: .white.opacity(0.55),
-                shadow: .black.opacity(0.18),
-                panelFill: .white.opacity(0.35)
+                stroke: Color.black.opacity(0.09),
+                shadow: .black.opacity(0.14),
+                panelFill: Color.white.opacity(0.62),
+                isLight: true
             )
         }
         switch appearance {
@@ -27,31 +32,35 @@ struct Chrome {
             return Chrome(
                 ink: .white,
                 secondary: .white.opacity(0.62),
-                tint: .black,
+                tint: Color.white.opacity(0.05),
                 useMaterial: false,
-                stroke: .white.opacity(0.10),
+                stroke: Color.white.opacity(0.11),
                 shadow: .black.opacity(0.35),
-                panelFill: .black
+                panelFill: .black,
+                isLight: false
             )
         case .light:
             return Chrome(
                 ink: .black.opacity(0.9),
                 secondary: .black.opacity(0.52),
-                tint: .white.opacity(0.72),
+                tint: Color.black.opacity(0.04),
                 useMaterial: true,
-                stroke: .white.opacity(0.7),
-                shadow: .black.opacity(0.16),
-                panelFill: .white.opacity(0.55)
+                stroke: Color.black.opacity(0.09),
+                shadow: .black.opacity(0.12),
+                panelFill: Color.white.opacity(0.72),
+                isLight: true
             )
         case .liquidGlass:
             return Chrome(
                 ink: .white,
                 secondary: .white.opacity(0.74),
-                tint: .black.opacity(0.68),
+                tint: Color.white.opacity(0.05),
                 useMaterial: true,
-                stroke: .white.opacity(0.28),
+                stroke: Color.white.opacity(0.11),
                 shadow: .black.opacity(0.28),
-                panelFill: .black.opacity(0.68)
+                // Deep neutral obsidian — one cohesive solid glass tint over hudWindow material.
+                panelFill: Color(red: 0.055, green: 0.06, blue: 0.075).opacity(0.76),
+                isLight: false
             )
         }
     }
@@ -86,60 +95,34 @@ struct GlassCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                ZStack {
-                    if chrome.useMaterial {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(.ultraThinMaterial)
-                    }
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(chrome.tint)
-                }
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(chrome.tint)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.22),
-                                Color.white.opacity(0.04),
-                                Color.white.opacity(0.12)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
-                    )
+                    .strokeBorder(chrome.stroke, lineWidth: 0.85)
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: chrome.shadow, radius: 18, y: 10)
+            .shadow(color: chrome.shadow.opacity(0.55), radius: 14, y: 8)
     }
 }
 
 struct FrostedGlassCard: ViewModifier {
     var radius: CGFloat = 14
+    var isLight: Bool = false
 
     func body(content: Content) -> some View {
         content
             .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.22),
-                                    Color.white.opacity(0.04),
-                                    Color.white.opacity(0.12)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.8
-                        )
-                }
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(isLight ? Color.black.opacity(0.04) : Color.white.opacity(0.05))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        isLight ? Color.black.opacity(0.09) : Color.white.opacity(0.11),
+                        lineWidth: 0.8
+                    )
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
@@ -150,8 +133,8 @@ extension View {
         modifier(GlassCard(chrome: chrome, radius: radius))
     }
 
-    func frostedGlassCard(radius: CGFloat = 14) -> some View {
-        modifier(FrostedGlassCard(radius: radius))
+    func frostedGlassCard(radius: CGFloat = 14, isLight: Bool = false) -> some View {
+        modifier(FrostedGlassCard(radius: radius, isLight: isLight))
     }
 }
 

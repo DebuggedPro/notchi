@@ -23,7 +23,9 @@ struct SettingsView: View {
                     ScrollView { detail.padding(28).frame(maxWidth: .infinity, alignment: .leading) }
                 }
                 .frame(minWidth: 920, minHeight: 640)
-                .background(.ultraThinMaterial)
+                .background {
+                    SettingsWindowBackdrop(appearance: settings.data.appearance)
+                }
             }
         }
         .preferredColorScheme(settings.data.appearance == .light ? .light : .dark)
@@ -754,6 +756,20 @@ struct SettingsView: View {
         panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
             model.licenseMessage = model.license.importData(data)
+        }
+    }
+}
+
+private struct SettingsWindowBackdrop: View {
+    var appearance: AppearanceKind
+
+    var body: some View {
+        let chrome = Chrome.forAppearance(appearance)
+        ZStack {
+            if chrome.useMaterial {
+                LiquidGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+            }
+            chrome.panelFill
         }
     }
 }
