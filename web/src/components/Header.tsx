@@ -12,6 +12,7 @@ const navItems = [
   { name: "How it works", href: "/how-it-works" },
   { name: "Changelog", href: "/changelog" },
   { name: "Docs", href: "/docs" },
+  { name: "About", href: "/about" },
 ];
 
 function ActivityBars({ active, onClick }: { active: boolean; onClick: () => void }) {

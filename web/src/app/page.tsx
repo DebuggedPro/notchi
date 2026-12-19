@@ -15,14 +15,14 @@ import { triggerMascotEvent } from "@/lib/mascotContext";
 import { playClickPop, playHoverTick } from "@/lib/sound";
 
 const appIcons = [
-  { name: "Finder", emoji: "📁" },
-  { name: "Safari", emoji: "🧭" },
-  { name: "Spotify", emoji: "🎵" },
-  { name: "Apple Music", emoji: "🎧" },
-  { name: "Cursor", emoji: "⌨️" },
-  { name: "Slack", emoji: "💬" },
-  { name: "Chrome", emoji: "🌐" },
-  { name: "Discord", emoji: "🎮" },
+  { name: "Finder", emoji: "📁", icon: "/icons/folder.png" },
+  { name: "Safari", emoji: "🧭", icon: "/icons/wifi.png" },
+  { name: "Spotify", emoji: "🎵", icon: "/icons/music.png" },
+  { name: "Apple Music", emoji: "🎧", icon: "/icons/headphones.png" },
+  { name: "Cursor", emoji: "⌨️", icon: "/icons/code.png" },
+  { name: "Slack", emoji: "💬", icon: "/icons/team.png" },
+  { name: "Chrome", emoji: "🌐", icon: "/icons/wifi.png" },
+  { name: "Discord", emoji: "🎮", icon: "/icons/play.png" },
 ];
 
 function AppleIcon({ className = "" }: { className?: string }) {
@@ -211,8 +211,14 @@ export default function Home() {
                 />
               </div>
               {appIcons.slice(0, 5).map((app) => (
-                <div key={app.name} className="dock-icon bg-gray-100" title={app.name}>
-                  {app.emoji}
+                <div key={app.name} className="dock-icon bg-gray-100 p-1.5" title={app.name}>
+                  <Image
+                    src={app.icon}
+                    alt={app.name}
+                    width={28}
+                    height={28}
+                    className="w-7 h-7 object-contain"
+                  />
                 </div>
               ))}
             </div>
@@ -232,7 +238,13 @@ export default function Home() {
             <div className="flex items-center gap-6 overflow-x-auto pb-2 app-strip">
               {appIcons.map((app) => (
                 <div key={app.name} className="app-strip-item">
-                  <span className="text-xl">{app.emoji}</span>
+                  <Image
+                    src={app.icon}
+                    alt={app.name}
+                    width={24}
+                    height={24}
+                    className="w-6 h-6 object-contain"
+                  />
                   <span>{app.name}</span>
                 </div>
               ))}
@@ -431,15 +443,15 @@ export default function Home() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: "⏱️", title: "Quick Timers", desc: "+1m, +5m, +15m buttons. Ring and pulse when done." },
-              { icon: "🔋", title: "Battery Status", desc: "Live percentage, charging indicator, Low Power Mode." },
-              { icon: "🌤️", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
-              { icon: "🎧", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut." },
-              { icon: "🎚️", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
-              { icon: "🔒", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
-              { icon: "🤖", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts." },
-              { icon: "🎯", title: "Focus Status", desc: "See and toggle Focus from the notch." },
-              { icon: "🎨", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes." },
+              { icon: "/icons/timer.png", title: "Quick Timers", desc: "+1m, +5m, +15m buttons. Ring and pulse when done." },
+              { icon: "/icons/battery.png", title: "Battery Status", desc: "Live percentage, charging indicator, Low Power Mode." },
+              { icon: "/icons/weather.png", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
+              { icon: "/icons/headphones.png", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut." },
+              { icon: "/icons/equalizer.png", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
+              { icon: "/icons/lock.png", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
+              { icon: "/icons/robot.png", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts." },
+              { icon: "/icons/target.png", title: "Focus Status", desc: "See and toggle Focus from the notch." },
+              { icon: "/icons/paint.png", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes." },
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}
@@ -449,7 +461,13 @@ export default function Home() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.05 }}
               >
-                <span className="text-3xl mb-4 block">{feature.icon}</span>
+                <Image
+                  src={feature.icon}
+                  alt={feature.title}
+                  width={48}
+                  height={48}
+                  className="w-12 h-12 mb-4 object-contain"
+                />
                 <h4 className="text-[#1D1D1F] font-semibold text-lg mb-2">{feature.title}</h4>
                 <p className="text-[#6E6E73] text-sm">{feature.desc}</p>
               </motion.div>
@@ -478,16 +496,22 @@ export default function Home() {
               </p>
               <div className="space-y-4">
                 {[
-                  "Download and open Notchi.app",
-                  "Grant Accessibility for corner gestures",
-                  "Pair your iPhone with QR code (optional)",
-                  "Customize appearance and gestures",
+                  { text: "Download and open Notchi.app", icon: "/icons/download.png" },
+                  { text: "Grant Accessibility for corner gestures", icon: "/icons/shield.png" },
+                  { text: "Pair your iPhone with QR code (optional)", icon: "/icons/qr-code.png" },
+                  { text: "Customize appearance and gestures", icon: "/icons/settings.png" },
                 ].map((step, i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center">
-                      {i + 1}
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center shadow-sm">
+                      <Image
+                        src={step.icon}
+                        alt=""
+                        width={24}
+                        height={24}
+                        className="w-6 h-6 object-contain"
+                      />
                     </div>
-                    <span className="text-[#1D1D1F]">{step}</span>
+                    <span className="text-[#1D1D1F]">{step.text}</span>
                   </div>
                 ))}
               </div>
@@ -623,9 +647,9 @@ export default function Home() {
 
             <div className="grid md:grid-cols-3 gap-6">
               {[
-                { icon: "🎵", text: "Media controls with lyrics" },
-                { icon: "🔲", text: "Corner gestures to close" },
-                { icon: "📱", text: "iPhone file transfer" },
+                { icon: "/icons/music.png", text: "Media controls with lyrics" },
+                { icon: "/icons/gesture.png", text: "Corner gestures to close" },
+                { icon: "/icons/iphone.png", text: "iPhone file transfer" },
               ].map((item) => (
                 <motion.div
                   key={item.text}
@@ -634,7 +658,13 @@ export default function Home() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                 >
-                  <span className="text-2xl mb-2 block">{item.icon}</span>
+                  <Image
+                    src={item.icon}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="w-10 h-10 mx-auto mb-2 object-contain"
+                  />
                   <span className="text-sm text-[#1D1D1F]">{item.text}</span>
                 </motion.div>
               ))}

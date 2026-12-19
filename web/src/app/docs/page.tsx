@@ -8,6 +8,7 @@ import { BadgeMascot } from "@/components/Mascot";
 const sections = [
   {
     title: "Getting Started",
+    icon: "/icons/rocket.png",
     items: [
       { title: "Install on macOS", href: "#install-macos" },
       { title: "Grant permissions", href: "#permissions" },
@@ -16,6 +17,7 @@ const sections = [
   },
   {
     title: "Notchi Portal",
+    icon: "/icons/iphone.png",
     items: [
       { title: "Install on iPhone", href: "#install-ios" },
       { title: "Pair devices", href: "#pairing" },
@@ -24,6 +26,7 @@ const sections = [
   },
   {
     title: "Troubleshooting",
+    icon: "/icons/settings.png",
     items: [
       { title: "Gatekeeper", href: "#gatekeeper" },
       { title: "Accessibility", href: "#accessibility" },
@@ -74,7 +77,16 @@ export default function DocsPage() {
                 viewport={{ once: true }}
                 transition={{ delay: sectionIndex * 0.1 }}
               >
-                <h2 className="text-[#1D1D1F] font-semibold mb-4">{section.title}</h2>
+                <div className="flex items-center gap-3 mb-4">
+                  <Image
+                    src={section.icon}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 object-contain"
+                  />
+                  <h2 className="text-[#1D1D1F] font-semibold">{section.title}</h2>
+                </div>
                 <div className="space-y-2">
                   {section.items.map((item) => (
                     <a
