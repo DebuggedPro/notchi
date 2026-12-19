@@ -179,7 +179,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              Notchi transforms your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures.
+              Obsidian Liquid Glass OS Pulse — compact grouped energy, icon-first 24h &amp; 7d runtime, a 6-app live AI monitor, and luminous Switch/Quit with per-row closing progress. Plus media, Portal, and corner gestures.
             </motion.p>
 
             {/* 0.72s — CTAs + macOS note */}
@@ -300,7 +300,7 @@ export default function Home() {
               The real Notchi
             </h2>
             <p className="text-white/80 text-lg max-w-xl mx-auto">
-              Your notch becomes a hub for everything you need. Hover to expand, click outside to collapse.
+              Try the interactive v0.1.11 menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
             </p>
           </motion.div>
 
@@ -346,10 +346,10 @@ export default function Home() {
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-16 max-w-4xl mx-auto">
             {[
-              { value: "5+", label: "widgets in one place" },
-              { value: "4", label: "customizable corners" },
+              { value: "6", label: "live AI apps monitored" },
+              { value: "24h", label: "icon-first runtime tracking" },
+              { value: "7d", label: "weekly app leaderboard" },
               { value: "0", label: "cloud uploads" },
-              { value: "∞", label: "possibilities" },
             ].map((stat, i) => (
               <motion.div
                 key={stat.label}
@@ -383,7 +383,7 @@ export default function Home() {
               Control, monitor,<br />follow through.
             </h2>
             <p className="text-body">
-              Media controls, timers, battery, weather, and more. All by hover.
+              Grouped OS Pulse, runtime charts, AI energy tiles, media, and Portal — all from the notch.
             </p>
           </motion.div>
         </div>
@@ -464,26 +464,26 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <p className="text-sm text-[#86868B] mb-4">New in v0.1.1</p>
+            <p className="text-sm text-[#86868B] mb-4">New in v0.1.11</p>
             <h2 className="text-section-title mb-4">
               More than a notch.
             </h2>
             <p className="text-body">
-              Timers, battery, weather, equalizer, and lock screen. All built in.
+              Compact OS Pulse, icon-first runtime, luminous Switch/Quit, and a live AI grid — built into Obsidian Liquid Glass.
             </p>
           </motion.div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: "/icons/timer.png", title: "Quick Timers", desc: "+1m, +5m, +15m buttons. Ring and pulse when done." },
+              { icon: "/icons/bolt.png", title: "Grouped OS Pulse", desc: "Energy tier, live CPU/RAM, top consumer, and category share pills in one compact Today view." },
+              { icon: "/icons/timer.png", title: "24h & 7d Runtime", desc: "Icon-first app runtime with stacked category charts for the last day and full week." },
+              { icon: "/icons/robot.png", title: "6-App AI Monitor", desc: "Grok, ChatGPT, Codex, Ollama, Cursor, and Claude — RAM, energy, and runtime at a glance." },
+              { icon: "/icons/close.png", title: "Luminous Switch / Quit", desc: "Cyan/indigo and crimson/amber hover rims with per-row quit progress you can demo in parallel." },
               { icon: "/icons/battery.png", title: "Battery Status", desc: "Live percentage, charging indicator, Low Power Mode." },
               { icon: "/icons/weather.png", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
-              { icon: "/icons/headphones.png", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut." },
               { icon: "/icons/equalizer.png", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
               { icon: "/icons/lock.png", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
-              { icon: "/icons/robot.png", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts." },
-              { icon: "/icons/target.png", title: "Focus Status", desc: "See and toggle Focus from the notch." },
-              { icon: "/icons/paint.png", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes." },
+              { icon: "/icons/paint.png", title: "Appearances", desc: "Obsidian Liquid Glass, Light, and Dark themes." },
             ].map((feature, i) => (
               <motion.div
                 key={feature.title}

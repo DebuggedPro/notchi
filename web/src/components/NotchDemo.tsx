@@ -6,10 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppleIcon } from "@/components/AppleIcon";
 import { triggerMascotEvent } from "@/lib/mascotContext";
@@ -21,11 +21,26 @@ import {
 } from "@/lib/sound";
 
 type Theme = "dark" | "liquid-glass" | "light";
-type FeatureTab = "media" | "timers" | "portal" | "status";
+type FeatureTab = "today" | "cpu" | "ai" | "media" | "portal";
+type CpuScope = "live" | "24h" | "7d";
+type EnergyTier = "Low" | "Med" | "High";
+type RowAction =
+  | { kind: "idle" }
+  | { kind: "switching" }
+  | { kind: "requesting" }
+  | { kind: "closing"; progress: number }
+  | { kind: "closed" };
 
 const notchSpring = { type: "spring" as const, stiffness: 420, damping: 34 };
 const EAR_PATH_LEFT = "M0 0C11.046 0 20 8.954 20 20V0H0Z";
 const EAR_PATH_RIGHT = "M20 0C8.954 0 0 8.954 0 20V0H20Z";
+
+const CAT = {
+  ai: "#B88CFF",
+  dev: "#59EBF2",
+  browsers: "#59B8FF",
+  media: "#FA6B9E",
+} as const;
 
 const TRACKS = [
   {
@@ -50,12 +65,163 @@ const TRACKS = [
 
 const DOCK_APPS = [
   { name: "Finder", gradient: "from-[#5AC8FA] to-[#007AFF]", glyph: "ƒ" },
-  { name: "Safari", gradient: "from-[#34C759] to-[#007AFF]", glyph: "􀎭" },
+  { name: "Safari", gradient: "from-[#34C759] to-[#007AFF]", glyph: "🧭" },
   { name: "Spotify", gradient: "from-[#1DB954] to-[#191414]", glyph: "♪" },
   { name: "Cursor", gradient: "from-[#1D1D1F] to-[#3F3F46]", glyph: "▣" },
   { name: "Messages", gradient: "from-[#34C759] to-[#30D158]", glyph: "💬" },
   { name: "Photos", gradient: "from-[#FFCC00] via-[#FF2D55] to-[#AF52DE]", glyph: "◇" },
 ] as const;
+
+type DemoApp = {
+  id: string;
+  name: string;
+  short: string;
+  glyph: string;
+  gradient: string;
+  category: keyof typeof CAT;
+  ring: string;
+  runtime24h: string;
+  runtime7d: string;
+  dailyAvg: string;
+  ram: string;
+  energy: EnergyTier;
+  share: number;
+  cpu: number;
+};
+
+const DEMO_APPS: DemoApp[] = [
+  {
+    id: "cursor",
+    name: "Cursor",
+    short: "Cursor",
+    glyph: "▣",
+    gradient: "from-[#1D1D1F] to-[#52525B]",
+    category: "dev",
+    ring: CAT.dev,
+    runtime24h: "4h 12m",
+    runtime7d: "26h 40m",
+    dailyAvg: "3.8h/d",
+    ram: "620 MB",
+    energy: "Low",
+    share: 0.92,
+    cpu: 18,
+  },
+  {
+    id: "chrome",
+    name: "Google Chrome",
+    short: "Chrome",
+    glyph: "◉",
+    gradient: "from-[#4285F4] via-[#34A853] to-[#FBBC05]",
+    category: "browsers",
+    ring: CAT.browsers,
+    runtime24h: "3h 48m",
+    runtime7d: "21h 15m",
+    dailyAvg: "3.0h/d",
+    ram: "1.2 GB",
+    energy: "Med",
+    share: 0.78,
+    cpu: 12,
+  },
+  {
+    id: "grok",
+    name: "Grok",
+    short: "Grok",
+    glyph: "✦",
+    gradient: "from-[#111111] to-[#333333]",
+    category: "ai",
+    ring: CAT.ai,
+    runtime24h: "2h 15m",
+    runtime7d: "14h 10m",
+    dailyAvg: "2.0h/d",
+    ram: "337 MB",
+    energy: "Low",
+    share: 0.55,
+    cpu: 6,
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    short: "ChatGPT",
+    glyph: "◎",
+    gradient: "from-[#10A37F] to-[#0D8A6A]",
+    category: "ai",
+    ring: CAT.ai,
+    runtime24h: "1h 42m",
+    runtime7d: "11h 05m",
+    dailyAvg: "1.6h/d",
+    ram: "412 MB",
+    energy: "Low",
+    share: 0.42,
+    cpu: 4,
+  },
+  {
+    id: "claude",
+    name: "Claude",
+    short: "Claude",
+    glyph: "✶",
+    gradient: "from-[#D97757] to-[#C45C3A]",
+    category: "ai",
+    ring: CAT.ai,
+    runtime24h: "1h 08m",
+    runtime7d: "8h 22m",
+    dailyAvg: "1.2h/d",
+    ram: "288 MB",
+    energy: "Low",
+    share: 0.34,
+    cpu: 3,
+  },
+];
+
+const HALO_APPS = [
+  ...DEMO_APPS,
+  {
+    id: "ollama",
+    name: "Ollama",
+    short: "Ollama",
+    glyph: "🦙",
+    gradient: "from-[#1E293B] to-[#334155]",
+    category: "ai" as const,
+    ring: CAT.ai,
+    runtime24h: "52m",
+    runtime7d: "6h 10m",
+    dailyAvg: "0.9h/d",
+    ram: "180 MB",
+    energy: "Low" as EnergyTier,
+    share: 0.22,
+    cpu: 2,
+  },
+];
+
+const AI_APPS = [
+  { id: "grok", name: "Grok", glyph: "✦", gradient: "from-[#111] to-[#333]", ram: "337 MB", runtime: "2h 15m", energy: "Low" as EnergyTier, share: 0.28 },
+  { id: "chatgpt", name: "ChatGPT", glyph: "◎", gradient: "from-[#10A37F] to-[#0D8A6A]", ram: "412 MB", runtime: "1h 42m", energy: "Low" as EnergyTier, share: 0.22 },
+  { id: "codex", name: "Codex", glyph: "⌘", gradient: "from-[#1D1D1F] to-[#3F3F46]", ram: "210 MB", runtime: "58m", energy: "Low" as EnergyTier, share: 0.14 },
+  { id: "ollama", name: "Ollama", glyph: "🦙", gradient: "from-[#1E293B] to-[#334155]", ram: "180 MB", runtime: "52m", energy: "Low" as EnergyTier, share: 0.12 },
+  { id: "cursor", name: "Cursor", glyph: "▣", gradient: "from-[#1D1D1F] to-[#52525B]", ram: "620 MB", runtime: "4h 12m", energy: "Med" as EnergyTier, share: 0.18 },
+  { id: "claude", name: "Claude", glyph: "✶", gradient: "from-[#D97757] to-[#C45C3A]", ram: "288 MB", runtime: "1h 08m", energy: "Low" as EnergyTier, share: 0.16 },
+];
+
+const GROUPS = [
+  { id: "ai", label: "AI", count: 6, mem: "1.4 GB", color: CAT.ai, share: 0.38 },
+  { id: "dev", label: "Dev", count: 2, mem: "2.1 GB", color: CAT.dev, share: 0.32 },
+  { id: "browsers", label: "Browsers", count: 1, mem: "1.2 GB", color: CAT.browsers, share: 0.22 },
+  { id: "media", label: "Media", count: 1, mem: "180 MB", color: CAT.media, share: 0.08 },
+];
+
+const HOURLY_24H = [
+  0.12, 0.08, 0.05, 0.04, 0.06, 0.18, 0.42, 0.68, 0.85, 0.92, 0.78, 0.7,
+  0.65, 0.72, 0.88, 0.95, 0.9, 0.82, 0.74, 0.58, 0.45, 0.32, 0.22, 0.15,
+];
+
+const WEEKLY_7D = [
+  { day: "Mon", ai: 3.2, dev: 4.1, browsers: 2.4, media: 0.6 },
+  { day: "Tue", ai: 2.8, dev: 3.6, browsers: 2.1, media: 0.8 },
+  { day: "Wed", ai: 3.5, dev: 4.8, browsers: 2.8, media: 0.5 },
+  { day: "Thu", ai: 2.4, dev: 3.2, browsers: 3.1, media: 1.1 },
+  { day: "Fri", ai: 3.1, dev: 4.4, browsers: 2.6, media: 0.9 },
+  { day: "Sat", ai: 1.6, dev: 1.2, browsers: 1.8, media: 1.4 },
+  { day: "Sun", ai: 1.2, dev: 0.9, browsers: 1.5, media: 1.2 },
+];
 
 function formatClock(date: Date) {
   return date.toLocaleString("en-US", {
@@ -73,13 +239,13 @@ function formatMmSs(totalSeconds: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function NotchEar({
-  side,
-  fill,
-}: {
-  side: "left" | "right";
-  fill: string;
-}) {
+function energyClass(tier: EnergyTier) {
+  if (tier === "High") return "text-[#F26161] bg-[#F26161]/20";
+  if (tier === "Med") return "text-[#FF9E47] bg-[#FF9E47]/20";
+  return "text-[#51E08C] bg-[#51E08C]/20";
+}
+
+function NotchEar({ side, fill }: { side: "left" | "right"; fill: string }) {
   const isLeft = side === "left";
   return (
     <svg
@@ -160,12 +326,6 @@ function StatusIcons({ light }: { light: boolean }) {
         />
         <circle cx="12.5" cy="18.2" r="1.3" fill={stroke} />
       </svg>
-      <svg className="hidden h-3.5 w-3.5 sm:block" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <rect x="4" y="4" width="7" height="7" rx="1.5" fill={stroke} opacity="0.9" />
-        <rect x="13" y="4" width="7" height="7" rx="1.5" fill={stroke} opacity="0.55" />
-        <rect x="4" y="13" width="7" height="7" rx="1.5" fill={stroke} opacity="0.7" />
-        <rect x="13" y="13" width="7" height="7" rx="1.5" fill={stroke} opacity="0.4" />
-      </svg>
       <div className="flex items-center gap-1">
         <svg className="h-3.5 w-[18px]" viewBox="0 0 28 14" fill="none" aria-hidden>
           <rect
@@ -181,28 +341,174 @@ function StatusIcons({ light }: { light: boolean }) {
           <rect x="3" y="4.3" width="15.5" height="5.4" rx="1.2" fill={stroke} />
           <path d="M24.5 5.2v3.6c1.1-.5 1.1-3.1 0-3.6Z" fill={stroke} opacity="0.7" />
         </svg>
-        <span className="text-[10px] font-medium tabular-nums sm:text-[11px]">87%</span>
+        <span className="text-[10px] font-medium tabular-nums sm:text-[11px]">78%</span>
       </div>
+    </div>
+  );
+}
+
+function AppGlyph({
+  glyph,
+  gradient,
+  size = 28,
+}: {
+  glyph: string;
+  gradient: string;
+  size?: number;
+}) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-[22%] bg-gradient-to-br text-white shadow-sm ${gradient}`}
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
+    >
+      {glyph}
+    </span>
+  );
+}
+
+function EnergyPill({ tier, label }: { tier: EnergyTier; label?: string }) {
+  return (
+    <span
+      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums ${energyClass(tier)}`}
+    >
+      {label ?? tier}
+    </span>
+  );
+}
+
+function FrostCard({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`rounded-[12px] border border-white/[0.11] bg-white/[0.05] ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SectionLabel({ text }: { text: string }) {
+  return (
+    <p className="text-[10px] font-semibold uppercase tracking-[0.4px] text-white/45">
+      {text}
+    </p>
+  );
+}
+
+function ActionPill({
+  title,
+  tone,
+  onClick,
+}: {
+  title: string;
+  tone: "focus" | "danger";
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        playClickPop();
+        onClick();
+      }}
+      className={`notch-action-pill notch-action-pill--${tone}`}
+    >
+      {title}
+    </button>
+  );
+}
+
+function RowStatusPill({
+  label,
+  tone,
+}: {
+  label: string;
+  tone: "focus" | "danger" | "success";
+}) {
+  return (
+    <span className={`notch-row-status notch-row-status--${tone}`}>
+      {tone !== "success" && <span className="notch-row-spinner" aria-hidden />}
+      {tone === "success" && <span aria-hidden>✓</span>}
+      {label}
+    </span>
+  );
+}
+
+function OrbitalPulse({ active }: { active: boolean }) {
+  return (
+    <div className="notch-orbital relative h-12 w-12 shrink-0">
+      {[0, 1, 2].map((ring) => (
+        <span
+          key={ring}
+          className="notch-orbital-ring"
+          style={
+            {
+              "--ring": ring,
+              opacity: active ? 0.55 + ring * 0.12 : 0.28,
+            } as CSSProperties
+          }
+        />
+      ))}
+      <span className={`notch-orbital-core ${active ? "is-active" : ""}`} />
+      <span className="notch-orbital-dot" />
+    </div>
+  );
+}
+
+function ShareBar({
+  segments,
+}: {
+  segments: { id: string; color: string; share: number; label?: string }[];
+}) {
+  const total = Math.max(
+    segments.reduce((sum, s) => sum + s.share, 0),
+    0.01
+  );
+  return (
+    <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
+      {segments.map((seg) => (
+        <div
+          key={seg.id}
+          title={seg.label}
+          className="h-full min-w-[6px] rounded-full"
+          style={{
+            background: seg.color,
+            width: `${(seg.share / total) * 100}%`,
+          }}
+        />
+      ))}
     </div>
   );
 }
 
 export default function NotchDemo() {
   const [isExpanded, setIsExpanded] = useState(true);
-  const [theme, setTheme] = useState<Theme>("dark");
-  const [activeTab, setActiveTab] = useState<FeatureTab>("media");
-  const [activeApp, setActiveApp] = useState("Safari");
+  const [theme, setTheme] = useState<Theme>("liquid-glass");
+  const [activeTab, setActiveTab] = useState<FeatureTab>("today");
+  const [cpuScope, setCpuScope] = useState<CpuScope>("live");
+  const [selectedHalo, setSelectedHalo] = useState<string | null>(null);
+  const [activeApp, setActiveApp] = useState("Cursor");
   const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0.38);
   const [focusOn, setFocusOn] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [timerRunning, setTimerRunning] = useState(false);
   const [portalToast, setPortalToast] = useState(false);
   const [portalBusy, setPortalBusy] = useState(false);
   const [clock, setClock] = useState("Mon 9:41 AM");
+  const [cpuLive, setCpuLive] = useState(24);
+  const [rowActions, setRowActions] = useState<Record<string, RowAction>>({});
+  const [removedRows, setRemovedRows] = useState<Set<string>>(new Set());
   const scrubRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actionTimers = useRef<Record<string, ReturnType<typeof setTimeout>[]>>({});
+  const glowRef = useRef<HTMLDivElement>(null);
+  const [glow, setGlow] = useState({ x: 50, y: 28 });
 
   const track = TRACKS[trackIndex];
   const isLight = theme === "light";
@@ -211,13 +517,13 @@ export default function NotchDemo() {
   const notchFill = isLight
     ? "rgba(255,255,255,0.88)"
     : isGlass
-      ? "rgba(0,0,0,0.70)"
+      ? "rgba(14,15,19,0.92)"
       : "#000000";
 
   const notchClass = isLight
     ? "bg-white/88 backdrop-blur-2xl text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
     : isGlass
-      ? "bg-black/70 backdrop-blur-2xl text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+      ? "notch-obsidian-shell text-white"
       : "bg-black text-white";
 
   const secondaryText = isLight ? "text-black/45" : "text-white/55";
@@ -242,11 +548,11 @@ export default function NotchDemo() {
     }
     if (theme === "liquid-glass") {
       return {
-        base: "linear-gradient(150deg, #6EC8E8 0%, #8BB8F0 25%, #B8A8F0 55%, #E8C4F0 78%, #F0D8E8 100%)",
+        base: "linear-gradient(150deg, #5AB8D8 0%, #7BA8E8 22%, #9B90E0 48%, #C8A8E0 72%, #E8C8D8 100%)",
         layers: [
-          "radial-gradient(ellipse 60% 50% at 20% 30%, rgba(255,255,255,0.45), transparent 55%)",
-          "radial-gradient(ellipse 50% 40% at 75% 25%, rgba(120,220,255,0.4), transparent 50%)",
-          "radial-gradient(ellipse 70% 45% at 55% 85%, rgba(180,140,255,0.35), transparent 55%)",
+          "radial-gradient(ellipse 60% 50% at 20% 30%, rgba(255,255,255,0.42), transparent 55%)",
+          "radial-gradient(ellipse 50% 40% at 75% 25%, rgba(120,220,255,0.38), transparent 50%)",
+          "radial-gradient(ellipse 70% 45% at 55% 85%, rgba(180,140,255,0.32), transparent 55%)",
         ],
         menuBar: "bg-white/20 text-white",
         window: "bg-white/25 border-white/35",
@@ -260,7 +566,6 @@ export default function NotchDemo() {
         "radial-gradient(ellipse 65% 45% at 15% 25%, rgba(80,120,255,0.35), transparent 55%)",
         "radial-gradient(ellipse 55% 40% at 85% 20%, rgba(140,80,255,0.3), transparent 50%)",
         "radial-gradient(ellipse 90% 50% at 50% 100%, rgba(255,140,80,0.28), transparent 55%)",
-        "radial-gradient(ellipse 40% 30% at 60% 40%, rgba(60,200,255,0.12), transparent 50%)",
       ],
       menuBar: "bg-black/25 text-white",
       window: "bg-[#1C1C1E]/80 border-white/10",
@@ -277,6 +582,17 @@ export default function NotchDemo() {
   }, []);
 
   useEffect(() => {
+    if (!isExpanded) return;
+    const id = setInterval(() => {
+      setCpuLive((v) => {
+        const next = v + (Math.random() * 6 - 3);
+        return Math.min(48, Math.max(14, Math.round(next)));
+      });
+    }, 1800);
+    return () => clearInterval(id);
+  }, [isExpanded]);
+
+  useEffect(() => {
     if (!isPlaying || !isExpanded || activeTab !== "media") return;
     const id = setInterval(() => {
       setProgress((p) => (p >= 0.98 ? 0.02 : p + 0.004));
@@ -285,20 +601,24 @@ export default function NotchDemo() {
   }, [isPlaying, isExpanded, activeTab]);
 
   useEffect(() => {
-    if (!timerRunning || timerSeconds <= 0) {
-      if (timerSeconds <= 0 && timerRunning) setTimerRunning(false);
-      return;
-    }
-    const id = setInterval(() => {
-      setTimerSeconds((s) => Math.max(0, s - 1));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [timerRunning, timerSeconds]);
-
-  useEffect(() => {
+    const timers = actionTimers.current;
     return () => {
+      Object.values(timers).forEach((list) => list.forEach(clearTimeout));
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
+  }, []);
+
+  const clearRowTimers = useCallback((id: string) => {
+    const list = actionTimers.current[id];
+    if (list) {
+      list.forEach(clearTimeout);
+      actionTimers.current[id] = [];
+    }
+  }, []);
+
+  const schedule = useCallback((id: string, fn: () => void, ms: number) => {
+    const handle = setTimeout(fn, ms);
+    actionTimers.current[id] = [...(actionTimers.current[id] ?? []), handle];
   }, []);
 
   const setExpanded = useCallback((next: boolean) => {
@@ -332,6 +652,89 @@ export default function NotchDemo() {
     e.stopPropagation();
     playClickPop();
     setActiveTab(tab);
+  };
+
+  const handleGlowMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = glowRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setGlow({
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+    });
+  };
+
+  const startQuit = (id: string) => {
+    clearRowTimers(id);
+    setRowActions((prev) => ({ ...prev, [id]: { kind: "requesting" } }));
+    schedule(
+      id,
+      () => {
+        setRowActions((prev) => ({
+          ...prev,
+          [id]: { kind: "closing", progress: 0.15 },
+        }));
+        schedule(
+          id,
+          () =>
+            setRowActions((prev) => ({
+              ...prev,
+              [id]: { kind: "closing", progress: 0.55 },
+            })),
+          420
+        );
+        schedule(
+          id,
+          () =>
+            setRowActions((prev) => ({
+              ...prev,
+              [id]: { kind: "closing", progress: 0.92 },
+            })),
+          820
+        );
+        schedule(
+          id,
+          () => {
+            setRowActions((prev) => ({ ...prev, [id]: { kind: "closed" } }));
+            schedule(
+              id,
+              () => {
+                setRemovedRows((prev) => new Set(prev).add(id));
+                setRowActions((prev) => {
+                  const next = { ...prev };
+                  delete next[id];
+                  return next;
+                });
+              },
+              900
+            );
+          },
+          1100
+        );
+      },
+      450
+    );
+  };
+
+  const startSwitch = (id: string) => {
+    clearRowTimers(id);
+    setRowActions((prev) => ({ ...prev, [id]: { kind: "switching" } }));
+    const app = DEMO_APPS.find((a) => a.id === id) ?? HALO_APPS.find((a) => a.id === id);
+    if (app) setActiveApp(app.short);
+    schedule(id, () => {
+      setRowActions((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, 900);
+  };
+
+  const restoreDemo = () => {
+    playClickPop();
+    Object.keys(actionTimers.current).forEach(clearRowTimers);
+    setRemovedRows(new Set());
+    setRowActions({});
   };
 
   const handlePrev = (e: ReactMouseEvent) => {
@@ -380,14 +783,6 @@ export default function NotchDemo() {
     window.addEventListener("pointerup", up);
   };
 
-  const addTimer = (minutes: number, e: ReactMouseEvent) => {
-    e.stopPropagation();
-    playClickPop();
-    setTimerSeconds((s) => s + minutes * 60);
-    setTimerRunning(true);
-    setActiveTab("timers");
-  };
-
   const sendPortalFile = (e: ReactMouseEvent) => {
     e.stopPropagation();
     if (portalBusy) return;
@@ -402,31 +797,46 @@ export default function NotchDemo() {
     }, 700);
   };
 
+  const liveApps = DEMO_APPS.filter((app) => !removedRows.has(app.id));
+  const selectedHaloApp = HALO_APPS.find((a) => a.id === selectedHalo) ?? null;
   const desktopDim = isExpanded ? "opacity-55 blur-[1.5px] scale-[0.99]" : "opacity-100 blur-0";
+
+  const renderRowActions = (id: string) => {
+    const state = rowActions[id] ?? { kind: "idle" as const };
+    if (state.kind === "switching") {
+      return <RowStatusPill label="Opening…" tone="focus" />;
+    }
+    if (state.kind === "requesting") {
+      return <RowStatusPill label="Requesting quit…" tone="danger" />;
+    }
+    if (state.kind === "closing") {
+      return <RowStatusPill label="Closing…" tone="danger" />;
+    }
+    if (state.kind === "closed") {
+      return <RowStatusPill label="Closed ✓" tone="success" />;
+    }
+    return (
+      <div className="flex items-center gap-1">
+        <ActionPill title="Switch" tone="focus" onClick={() => startSwitch(id)} />
+        <ActionPill title="Quit" tone="danger" onClick={() => startQuit(id)} />
+      </div>
+    );
+  };
 
   return (
     <div className="relative w-full max-w-full overflow-x-clip">
-      {/* MacBook chassis */}
       <div className="relative rounded-t-[16px] bg-gradient-to-b from-[#3A3A3C] via-[#2C2C2E] to-[#1C1C1E] p-2 shadow-2xl sm:rounded-t-[20px] sm:p-3">
-        {/* Camera housing lip */}
         <div className="pointer-events-none absolute left-1/2 top-1 z-30 h-1 w-10 -translate-x-1/2 rounded-full bg-black/40 sm:top-1.5" />
 
-        {/* Screen */}
         <div className="relative aspect-[16/10] overflow-hidden rounded-t-[10px] sm:rounded-t-[12px]">
-          {/* Wallpaper */}
           <div
             className="absolute inset-0"
             style={{ background: wallpaper.base }}
             onClick={() => setExpanded(false)}
           >
             {wallpaper.layers.map((layer, i) => (
-              <div
-                key={i}
-                className="absolute inset-0"
-                style={{ background: layer }}
-              />
+              <div key={i} className="absolute inset-0" style={{ background: layer }} />
             ))}
-            {/* Soft film grain */}
             <div
               className="absolute inset-0 opacity-[0.07] mix-blend-overlay"
               style={{
@@ -436,7 +846,6 @@ export default function NotchDemo() {
             />
           </div>
 
-          {/* Menu bar */}
           <div
             className={`absolute inset-x-0 top-0 z-10 flex h-7 items-center justify-between px-2 text-[10px] backdrop-blur-xl sm:px-3 sm:text-[11px] ${wallpaper.menuBar} transition-all duration-500 ${desktopDim}`}
             onClick={() => setExpanded(false)}
@@ -460,7 +869,6 @@ export default function NotchDemo() {
             </div>
           </div>
 
-          {/* Desktop window */}
           <div
             className={`absolute left-[6%] top-[18%] z-[5] w-[62%] max-w-[420px] overflow-hidden rounded-xl border shadow-[0_20px_50px_rgba(0,0,0,0.28)] backdrop-blur-2xl transition-all duration-500 sm:left-[10%] sm:top-[20%] sm:w-[55%] ${wallpaper.window} ${desktopDim}`}
             onClick={(e) => {
@@ -468,60 +876,21 @@ export default function NotchDemo() {
               setExpanded(false);
             }}
           >
-            <div
-              className={`flex h-7 items-center gap-1.5 px-3 ${wallpaper.windowChrome}`}
-            >
+            <div className={`flex h-7 items-center gap-1.5 px-3 ${wallpaper.windowChrome}`}>
               <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
-              <span
-                className={`ml-2 truncate text-[10px] ${
-                  isLight ? "text-black/50" : "text-white/55"
-                }`}
-              >
-                {activeApp === "Safari"
-                  ? "notchi.app — Safari"
-                  : activeApp === "Cursor"
-                    ? "NotchiDemo.tsx — Cursor"
-                    : `${activeApp}`}
+              <span className={`ml-2 truncate text-[10px] ${isLight ? "text-black/50" : "text-white/55"}`}>
+                {activeApp === "Cursor" ? "NotchDashboard.swift — Cursor" : `${activeApp}`}
               </span>
             </div>
             <div className="space-y-2 p-3 sm:p-4">
-              <div
-                className={`h-2 w-[40%] rounded-full ${
-                  isLight ? "bg-black/10" : "bg-white/15"
-                }`}
-              />
-              <div
-                className={`h-2 w-[80%] rounded-full ${
-                  isLight ? "bg-black/[0.07]" : "bg-white/10"
-                }`}
-              />
-              <div
-                className={`h-2 w-[60%] rounded-full ${
-                  isLight ? "bg-black/[0.07]" : "bg-white/10"
-                }`}
-              />
-              <div
-                className={`mt-3 grid grid-cols-3 gap-2 ${
-                  isLight ? "opacity-80" : "opacity-70"
-                }`}
-              >
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className={`aspect-[4/3] rounded-lg ${
-                      isLight
-                        ? "bg-gradient-to-br from-sky-200/80 to-indigo-100/70"
-                        : "bg-gradient-to-br from-white/15 to-white/5"
-                    }`}
-                  />
-                ))}
-              </div>
+              <div className={`h-2 w-[40%] rounded-full ${isLight ? "bg-black/10" : "bg-white/15"}`} />
+              <div className={`h-2 w-[80%] rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/10"}`} />
+              <div className={`h-2 w-[60%] rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/10"}`} />
             </div>
           </div>
 
-          {/* Dock */}
           <div
             className={`absolute bottom-2 left-1/2 z-[5] flex -translate-x-1/2 items-end gap-1 rounded-2xl border px-2 py-1.5 shadow-lg backdrop-blur-2xl transition-all duration-500 sm:bottom-3 sm:gap-1.5 sm:px-2.5 sm:py-2 ${wallpaper.dock} ${desktopDim}`}
             onClick={(e) => e.stopPropagation()}
@@ -533,18 +902,17 @@ export default function NotchDemo() {
                 title={app.name}
                 onClick={() => {
                   playClickPop();
-                  setActiveApp(app.name === "Finder" ? "Finder" : app.name);
+                  setActiveApp(app.name);
                 }}
                 className={`flex h-7 w-7 items-center justify-center rounded-[9px] bg-gradient-to-br text-[11px] text-white shadow-sm transition-transform hover:-translate-y-1 sm:h-9 sm:w-9 sm:rounded-[11px] sm:text-sm ${app.gradient} ${
                   activeApp === app.name ? "ring-2 ring-white/70" : ""
                 }`}
               >
-                <span className="leading-none">{app.glyph === "􀎭" ? "🧭" : app.glyph}</span>
+                <span className="leading-none">{app.glyph}</span>
               </button>
             ))}
           </div>
 
-          {/* Collapsed hint */}
           <AnimatePresence>
             {!isExpanded && (
               <motion.div
@@ -555,9 +923,7 @@ export default function NotchDemo() {
               >
                 <div
                   className={`rounded-full px-3 py-1 text-[10px] font-medium shadow-md backdrop-blur-md sm:text-[11px] ${
-                    isLight
-                      ? "bg-white/75 text-[#1D1D1F]"
-                      : "bg-black/45 text-white/90"
+                    isLight ? "bg-white/75 text-[#1D1D1F]" : "bg-black/45 text-white/90"
                   }`}
                 >
                   Click notch to expand
@@ -566,29 +932,33 @@ export default function NotchDemo() {
             )}
           </AnimatePresence>
 
-          {/* Hardware-accurate notch */}
-          <div className="absolute left-1/2 top-0 z-20 w-[min(94%,26rem)] -translate-x-1/2">
+          <div className="absolute left-1/2 top-0 z-20 w-[min(96%,28rem)] -translate-x-1/2 sm:w-[min(94%,30rem)]">
             <motion.div
+              ref={glowRef}
               layout
               className={`relative mx-auto cursor-pointer overflow-visible ${notchClass}`}
               style={{
                 borderTopLeftRadius: 0,
                 borderTopRightRadius: 0,
                 width: "100%",
+                ["--glow-x" as string]: `${glow.x}%`,
+                ["--glow-y" as string]: `${glow.y}%`,
               }}
               animate={{
                 borderBottomLeftRadius: isExpanded ? 22 : 16,
                 borderBottomRightRadius: isExpanded ? 22 : 16,
                 height: isExpanded ? "auto" : 30,
-                minHeight: isExpanded ? 168 : 30,
+                minHeight: isExpanded ? 220 : 30,
               }}
               transition={notchSpring}
               onClick={toggleExpanded}
+              onPointerMove={isGlass ? handleGlowMove : undefined}
             >
               <NotchEar side="left" fill={notchFill} />
               <NotchEar side="right" fill={notchFill} />
 
-              {/* Camera lens */}
+              {isGlass && isExpanded && <div className="notch-ambient-glow pointer-events-none absolute inset-0" />}
+
               <div className="pointer-events-none absolute left-1/2 top-[5px] z-30 h-[6px] w-[6px] -translate-x-1/2 rounded-full bg-[#1a1a1a] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]">
                 <div className="absolute left-1/2 top-1/2 h-[2.5px] w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2a3a55]" />
               </div>
@@ -604,103 +974,597 @@ export default function NotchDemo() {
                     transition={{ duration: 0.15 }}
                   >
                     <div className="flex items-center gap-1.5">
-                      <div
-                        className={`h-4 w-4 rounded-[4px] bg-gradient-to-br ${track.art}`}
-                      />
-                      <Waveform
-                        playing={isPlaying}
-                        colorClass={isLight ? "bg-[#1D1D1F]" : "bg-white"}
-                        compact
-                      />
+                      <AppGlyph glyph="▣" gradient="from-[#1D1D1F] to-[#52525B]" size={16} />
+                      <span className="text-[10px] font-semibold text-white/85">6 AI</span>
                     </div>
                     <div className="w-4" />
                     <div className={`flex items-center gap-1.5 text-[10px] ${secondaryText}`}>
-                      {timerSeconds > 0 ? (
-                        <span className="tabular-nums font-medium text-amber-300">
-                          {formatMmSs(timerSeconds)}
-                        </span>
-                      ) : (
-                        <span className="tabular-nums font-medium">87%</span>
-                      )}
+                      <span className="tabular-nums font-medium">{cpuLive}%</span>
+                      <span className="tabular-nums font-medium">78%</span>
                     </div>
                   </motion.div>
                 ) : (
                   <motion.div
                     key="expanded"
-                    className="relative px-2.5 pb-2.5 pt-3 sm:px-3 sm:pb-3 sm:pt-3.5"
+                    className="relative px-2 pb-2.5 pt-3 sm:px-2.5 sm:pb-3 sm:pt-3.5"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.18 }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Header / tabs */}
-                    <div className="mb-2 flex items-center gap-1.5 sm:mb-2.5 sm:gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <Image
-                          src={
-                            isLight
-                              ? "/brand/notchi-app-icon.png"
-                              : "/brand/notchi-app-icon-dark.png"
-                          }
-                          alt="Notchi"
-                          width={18}
-                          height={18}
-                          className="h-[18px] w-[18px] rounded-[4px]"
-                        />
-                        <span className="hidden text-[11px] font-semibold sm:inline">
-                          Notchi
-                        </span>
+                    {/* Top status strip */}
+                    <div className="mb-2 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-                        <span className={`text-[10px] tabular-nums ${secondaryText}`}>
-                          87%
-                        </span>
+                        <span className="text-[11px] font-semibold text-white/92">Notchi</span>
                       </div>
-
-                      <div className="ml-auto flex max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                        {(
-                          [
-                            ["media", "Media"],
-                            ["timers", "Timers"],
-                            ["portal", "Portal"],
-                            ["status", "Status"],
-                          ] as const
-                        ).map(([id, label]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={(e) => handleTab(id, e)}
-                            className={`rounded-full px-2 py-0.5 text-[9px] font-medium transition-colors sm:px-2.5 sm:text-[10px] ${
-                              activeTab === id
-                                ? isLight
-                                  ? "bg-[#1D1D1F] text-white"
-                                  : "bg-white text-[#1D1D1F]"
-                                : mutedChip
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
+                      <span className="notch-status-badge">
+                        <span aria-hidden>🔋</span> 78%
+                      </span>
+                      <span className="notch-status-badge">
+                        <span aria-hidden>☁</span> 11°
+                      </span>
+                      <span className="notch-status-badge text-amber-300">
+                        <span aria-hidden>🔔</span> 6
+                      </span>
+                      <span className="notch-status-badge text-[#C4A0FF]">
+                        <span aria-hidden>✦</span> AI Live 6
+                      </span>
+                      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label="Toggle Do Not Disturb"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playClickPop();
+                            setFocusOn((v) => !v);
+                          }}
+                          className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${
+                            focusOn ? "bg-violet-500/30 text-violet-200" : mutedChip
+                          }`}
+                        >
+                          ☾
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Settings"
+                          className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${mutedChip}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          ⚙
+                        </button>
                         <button
                           type="button"
                           aria-label="Collapse notch"
                           onClick={toggleExpanded}
-                          className={`ml-0.5 flex h-5 w-5 items-center justify-center rounded-full ${mutedChip}`}
+                          className={`flex h-5 w-5 items-center justify-center rounded-full ${mutedChip}`}
                         >
-                          <svg
-                            className="h-3 w-3"
-                            viewBox="0 0 12 12"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.6"
-                          >
+                          <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6">
                             <path d="M3 7.5L6 4.5L9 7.5" strokeLinecap="round" />
                           </svg>
                         </button>
                       </div>
                     </div>
 
+                    {/* Pill tab switcher */}
+                    <div className="mb-2 flex items-center gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {(
+                        [
+                          ["today", "Today"],
+                          ["cpu", "CPU"],
+                          ["ai", "AI"],
+                          ["media", "Media"],
+                          ["portal", "Portal"],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={(e) => handleTab(id, e)}
+                          className={`shrink-0 rounded-full px-2.5 py-1.5 text-[10px] font-semibold transition-colors sm:px-3 ${
+                            activeTab === id
+                              ? "bg-white/[0.16] text-white"
+                              : "text-white/50 hover:text-white/75"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="mb-2 text-center text-[9px] font-medium text-white/40 sm:text-[10px]">
+                      Click any tab, switch 24h/7d, or test Quit
+                    </p>
+
                     <AnimatePresence mode="wait">
+                      {activeTab === "today" && (
+                        <motion.div
+                          key="today"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="space-y-2"
+                        >
+                          {/* App icon halo dock */}
+                          <FrostCard className="p-2">
+                            <div className="mb-1.5 flex items-center justify-between">
+                              <SectionLabel text="App runtime" />
+                              <span className="text-[9px] font-bold text-white/50">24h</span>
+                            </div>
+                            <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                              {HALO_APPS.map((app) => {
+                                const selected = selectedHalo === app.id;
+                                return (
+                                  <button
+                                    key={app.id}
+                                    type="button"
+                                    onClick={() => {
+                                      playClickPop();
+                                      setSelectedHalo((cur) => (cur === app.id ? null : app.id));
+                                    }}
+                                    className="flex w-[52px] shrink-0 flex-col items-center gap-1"
+                                  >
+                                    <span
+                                      className="relative flex h-10 w-10 items-center justify-center rounded-full"
+                                      style={{
+                                        background: `conic-gradient(${app.ring}, ${app.ring}55, ${app.ring})`,
+                                        padding: 2,
+                                        opacity: selected ? 1 : 0.75,
+                                      }}
+                                    >
+                                      <span className="flex h-full w-full items-center justify-center rounded-full bg-[#0E0F13]">
+                                        <AppGlyph glyph={app.glyph} gradient={app.gradient} size={28} />
+                                      </span>
+                                    </span>
+                                    <span className="text-[8.5px] font-bold tabular-nums text-white/70">
+                                      {app.runtime24h}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <AnimatePresence>
+                              {selectedHaloApp && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: "auto" }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  className="mt-2 overflow-hidden"
+                                >
+                                  <div className="flex items-center gap-2 rounded-[10px] border border-white/[0.11] bg-white/[0.05] px-2.5 py-1.5">
+                                    <AppGlyph
+                                      glyph={selectedHaloApp.glyph}
+                                      gradient={selectedHaloApp.gradient}
+                                      size={18}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-[11px] font-semibold text-white">
+                                        {selectedHaloApp.name}
+                                      </p>
+                                      <p className="truncate text-[9.5px] text-white/55">
+                                        24h {selectedHaloApp.runtime24h} · 7d {selectedHaloApp.runtime7d} ·{" "}
+                                        {selectedHaloApp.ram}
+                                      </p>
+                                    </div>
+                                    <EnergyPill tier={selectedHaloApp.energy} />
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </FrostCard>
+
+                          {/* 2-column bento */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <FrostCard className="min-h-[88px] p-2.5">
+                              <div className="mb-1.5 flex items-center justify-between gap-1">
+                                <SectionLabel text="Energy & OS" />
+                                <EnergyPill tier="Low" />
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                <div className="relative h-11 w-11 shrink-0">
+                                  <svg className="h-full w-full -rotate-90" viewBox="0 0 44 44">
+                                    <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+                                    <circle
+                                      cx="22"
+                                      cy="22"
+                                      r="17"
+                                      fill="none"
+                                      stroke="#51E08C"
+                                      strokeWidth="5"
+                                      strokeLinecap="round"
+                                      strokeDasharray={`${(cpuLive / 100) * 106.8} 106.8`}
+                                    />
+                                  </svg>
+                                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tabular-nums text-white">
+                                    {cpuLive}%
+                                  </span>
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-semibold text-white/85">RAM 41%</p>
+                                  <p className="truncate text-[10px] text-white/55">Cursor · 620 MB</p>
+                                </div>
+                              </div>
+                            </FrostCard>
+
+                            <FrostCard className="min-h-[88px] p-2.5">
+                              <div className="mb-1.5 flex items-center justify-between gap-1">
+                                <SectionLabel text="Upcoming" />
+                                <span className="text-[9.5px] font-bold text-[#FF9E47]">2 due</span>
+                              </div>
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF9E47]" />
+                                  <p className="truncate text-[11px] font-semibold text-white">
+                                    In 25m · Product Sync
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#59B8FF]" />
+                                  <p className="truncate text-[11px] font-semibold text-white">
+                                    In 2h · Design Review
+                                  </p>
+                                </div>
+                              </div>
+                            </FrostCard>
+                          </div>
+
+                          {/* Groups strip */}
+                          <FrostCard className="space-y-2 px-2.5 py-2">
+                            <ShareBar
+                              segments={GROUPS.map((g) => ({
+                                id: g.id,
+                                color: g.color,
+                                share: g.share,
+                                label: g.label,
+                              }))}
+                            />
+                            <div className="flex flex-wrap gap-1.5">
+                              {GROUPS.map((g) => (
+                                <span
+                                  key={g.id}
+                                  className="inline-flex items-center gap-1 rounded-full bg-white/[0.07] px-2 py-0.5 text-[9.5px] font-semibold text-white/75"
+                                >
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full"
+                                    style={{ background: g.color }}
+                                  />
+                                  {g.label} · {g.count} · {g.mem}
+                                </span>
+                              ))}
+                            </div>
+                          </FrostCard>
+
+                          <div className="flex items-center gap-1.5 rounded-[10px] border border-white/[0.11] bg-white/[0.05] px-2 py-1.5">
+                            <span className="text-[10px] text-[#FF9E47]">💡</span>
+                            <p className="truncate text-[10.5px] font-medium text-white/62">
+                              Quit idle AI tabs to reclaim ~1.4 GB RAM
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeTab === "cpu" && (
+                        <motion.div
+                          key="cpu"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="space-y-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <SectionLabel text="Apps & Energy" />
+                            <span className="ml-auto text-[10.5px] font-bold tabular-nums text-white/70">
+                              {cpuLive}% · Mem 41%
+                            </span>
+                            <div className="flex rounded-full bg-white/[0.06] p-0.5">
+                              {(["live", "24h", "7d"] as const).map((scope) => (
+                                <button
+                                  key={scope}
+                                  type="button"
+                                  onClick={() => {
+                                    playClickPop();
+                                    setCpuScope(scope);
+                                  }}
+                                  className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold capitalize ${
+                                    cpuScope === scope
+                                      ? "bg-white text-black"
+                                      : "text-white/70"
+                                  }`}
+                                >
+                                  {scope === "live" ? "Live" : scope}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {cpuScope === "live" && (
+                            <>
+                              <FrostCard className="space-y-2 p-2.5">
+                                <SectionLabel text="Grouped consumption" />
+                                <ShareBar
+                                  segments={GROUPS.map((g) => ({
+                                    id: g.id,
+                                    color: g.color,
+                                    share: g.share,
+                                    label: g.label,
+                                  }))}
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                  {GROUPS.map((g) => (
+                                    <span
+                                      key={g.id}
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/82"
+                                    >
+                                      <span
+                                        className="h-1.5 w-1.5 rounded-full"
+                                        style={{ background: g.color }}
+                                      />
+                                      {g.label} {g.mem}
+                                    </span>
+                                  ))}
+                                </div>
+                              </FrostCard>
+
+                              <div className="space-y-1">
+                                <AnimatePresence initial={false}>
+                                  {liveApps.map((app) => {
+                                    const state = rowActions[app.id] ?? { kind: "idle" as const };
+                                    const progress =
+                                      state.kind === "closing" ? state.progress : state.kind === "closed" ? 1 : 0;
+                                    return (
+                                      <motion.div
+                                        key={app.id}
+                                        layout
+                                        initial={{ opacity: 0, y: 6 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+                                        className="relative overflow-hidden rounded-lg bg-white/[0.04] px-2 py-1.5"
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <AppGlyph glyph={app.glyph} gradient={app.gradient} size={16} />
+                                          <div className="min-w-0 w-[72px] sm:w-[88px]">
+                                            <p className="truncate text-[11.5px] font-semibold text-white">
+                                              {app.short}
+                                            </p>
+                                          </div>
+                                          <div className="h-1.5 min-w-0 flex-1 rounded-full bg-white/[0.08]">
+                                            <div
+                                              className="h-full rounded-full"
+                                              style={{
+                                                width: `${app.share * 100}%`,
+                                                background: CAT[app.category],
+                                              }}
+                                            />
+                                          </div>
+                                          <span className="hidden w-12 shrink-0 text-right text-[10px] font-semibold tabular-nums text-white/70 sm:inline">
+                                            {app.ram}
+                                          </span>
+                                          <EnergyPill tier={app.energy} />
+                                          {renderRowActions(app.id)}
+                                        </div>
+                                        {progress > 0 && (
+                                          <div className="absolute inset-x-2 bottom-0 h-0.5 overflow-hidden rounded-full bg-white/5">
+                                            <motion.div
+                                              className="h-full rounded-full bg-gradient-to-r from-red-500 via-orange-400 to-red-500"
+                                              animate={{ width: `${progress * 100}%` }}
+                                              transition={{ duration: 0.35 }}
+                                            />
+                                          </div>
+                                        )}
+                                      </motion.div>
+                                    );
+                                  })}
+                                </AnimatePresence>
+                              </div>
+
+                              {removedRows.size > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={restoreDemo}
+                                  className="text-[10px] font-semibold text-[#59EBF2] underline-offset-2 hover:underline"
+                                >
+                                  Restore demo
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                          {cpuScope === "24h" && (
+                            <>
+                              <FrostCard className="space-y-2 p-2.5">
+                                <div className="flex items-end justify-between">
+                                  <div>
+                                    <p className="text-[10px] font-semibold text-white/45">24h Total</p>
+                                    <p className="text-[16px] font-bold tabular-nums text-white">13h 05m</p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-[10px] font-semibold text-white/45">Active</p>
+                                    <p className="text-[13px] font-bold tabular-nums text-[#51E08C]">9h 42m</p>
+                                  </div>
+                                </div>
+                                <div className="flex h-10 items-end gap-px">
+                                  {HOURLY_24H.map((h, i) => (
+                                    <div
+                                      key={i}
+                                      className="min-w-0 flex-1 rounded-t-[2px]"
+                                      style={{
+                                        height: `${Math.max(12, h * 100)}%`,
+                                        background:
+                                          i % 4 === 0
+                                            ? CAT.ai
+                                            : i % 3 === 0
+                                              ? CAT.dev
+                                              : i % 2 === 0
+                                                ? CAT.browsers
+                                                : CAT.media,
+                                        opacity: 0.35 + h * 0.65,
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                              </FrostCard>
+                              <div className="space-y-1">
+                                {DEMO_APPS.map((app) => (
+                                  <div
+                                    key={app.id}
+                                    className="flex items-center gap-2 rounded-lg bg-white/[0.04] px-2 py-1.5"
+                                  >
+                                    <AppGlyph glyph={app.glyph} gradient={app.gradient} size={28} />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="mb-1 flex items-center gap-1.5">
+                                        <p className="truncate text-[12px] font-semibold text-white">
+                                          {app.short}
+                                        </p>
+                                        <span className="text-[11px] font-bold tabular-nums text-white/90">
+                                          {app.runtime24h}
+                                        </span>
+                                      </div>
+                                      <div className="h-1.5 rounded-full bg-white/[0.08]">
+                                        <div
+                                          className="h-full rounded-full"
+                                          style={{
+                                            width: `${app.share * 100}%`,
+                                            background: `linear-gradient(90deg, ${CAT[app.category]}, ${CAT[app.category]}88)`,
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </>
+                          )}
+
+                          {cpuScope === "7d" && (
+                            <>
+                              <FrostCard className="space-y-2 p-2.5">
+                                <div className="flex items-end justify-between">
+                                  <div>
+                                    <p className="text-[10px] font-semibold text-white/45">7-Day Total</p>
+                                    <p className="text-[16px] font-bold tabular-nums text-white">81h 32m</p>
+                                  </div>
+                                  <span className="rounded-full bg-[#B88CFF]/20 px-2 py-0.5 text-[10px] font-bold text-[#B88CFF]">
+                                    AI 34%
+                                  </span>
+                                </div>
+                                <div className="flex h-[52px] items-end gap-1.5">
+                                  {WEEKLY_7D.map((d) => {
+                                    const total = d.ai + d.dev + d.browsers + d.media;
+                                    return (
+                                      <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                                        <div
+                                          className="flex w-full flex-col-reverse overflow-hidden rounded-[3px]"
+                                          style={{ height: `${(total / 12) * 100}%`, minHeight: 16 }}
+                                        >
+                                          <div style={{ height: `${(d.media / total) * 100}%`, background: CAT.media }} />
+                                          <div style={{ height: `${(d.browsers / total) * 100}%`, background: CAT.browsers }} />
+                                          <div style={{ height: `${(d.dev / total) * 100}%`, background: CAT.dev }} />
+                                          <div style={{ height: `${(d.ai / total) * 100}%`, background: CAT.ai }} />
+                                        </div>
+                                        <span className="text-[8px] font-semibold text-white/45">{d.day}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </FrostCard>
+                              <div className="space-y-1">
+                                {DEMO_APPS.map((app) => (
+                                  <div
+                                    key={app.id}
+                                    className="flex items-center gap-2 rounded-lg bg-white/[0.04] px-2 py-1.5"
+                                  >
+                                    <AppGlyph glyph={app.glyph} gradient={app.gradient} size={28} />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="mb-1 flex items-center justify-between gap-2">
+                                        <p className="truncate text-[12px] font-semibold text-white">
+                                          {app.short}
+                                        </p>
+                                        <div className="text-right">
+                                          <p className="text-[11px] font-bold tabular-nums text-white/90">
+                                            {app.runtime7d}
+                                          </p>
+                                          <p className="text-[9px] text-white/45">{app.dailyAvg}</p>
+                                        </div>
+                                      </div>
+                                      <div className="h-1.5 rounded-full bg-white/[0.08]">
+                                        <div
+                                          className="h-full rounded-full"
+                                          style={{
+                                            width: `${app.share * 100}%`,
+                                            background: `linear-gradient(90deg, ${CAT[app.category]}, ${CAT[app.category]}88)`,
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </motion.div>
+                      )}
+
+                      {activeTab === "ai" && (
+                        <motion.div
+                          key="ai"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="space-y-2"
+                        >
+                          <FrostCard className="flex min-h-[74px] items-center gap-2.5 p-2.5">
+                            <OrbitalPulse active />
+                            <div className="min-w-0">
+                              <p className="text-[12.5px] font-bold text-white">6 AI Live · 1.4 GB</p>
+                              <p className="text-[10.5px] text-white/55">Low Energy</p>
+                              <div className="mt-1">
+                                <EnergyPill tier="Low" />
+                              </div>
+                            </div>
+                            <div className="ml-auto hidden w-[140px] space-y-1 sm:block">
+                              <ShareBar
+                                segments={AI_APPS.slice(0, 4).map((a, i) => ({
+                                  id: a.id,
+                                  color: [CAT.ai, CAT.dev, CAT.browsers, CAT.media][i],
+                                  share: a.share,
+                                  label: a.name,
+                                }))}
+                              />
+                              <div className="flex gap-2 text-[9px] font-semibold text-white/65">
+                                <span>Grok</span>
+                                <span>Cursor</span>
+                                <span>ChatGPT</span>
+                              </div>
+                            </div>
+                          </FrostCard>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {AI_APPS.map((app) => (
+                              <FrostCard key={app.id} className="min-h-[58px] p-2">
+                                <div className="flex items-start gap-1.5">
+                                  <AppGlyph glyph={app.glyph} gradient={app.gradient} size={20} />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1">
+                                      <p className="truncate text-[11.5px] font-semibold text-white">
+                                        {app.name}
+                                      </p>
+                                      <EnergyPill tier={app.energy} />
+                                    </div>
+                                    <p className="mt-0.5 truncate text-[9.5px] text-white/50">
+                                      {app.ram} · {app.runtime}
+                                    </p>
+                                  </div>
+                                </div>
+                              </FrostCard>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+
                       {activeTab === "media" && (
                         <motion.div
                           key="media"
@@ -710,197 +1574,74 @@ export default function NotchDemo() {
                           transition={{ duration: 0.15 }}
                           className="space-y-2"
                         >
-                          <div className="flex gap-2.5">
-                            <div
-                              className={`h-12 w-12 shrink-0 rounded-lg bg-gradient-to-br shadow-inner sm:h-14 sm:w-14 ${track.art}`}
-                            >
-                              <div className="flex h-full w-full items-center justify-center">
-                                <div className="h-4 w-4 rounded-full bg-black/25 ring-2 ring-white/25" />
-                              </div>
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="truncate text-[12px] font-semibold sm:text-[13px]">
-                                    {track.title}
-                                  </p>
-                                  <p
-                                    className={`truncate text-[10px] sm:text-[11px] ${secondaryText}`}
-                                  >
-                                    {track.artist}
-                                  </p>
-                                </div>
-                                <Waveform
-                                  playing={isPlaying}
-                                  colorClass={
-                                    isLight ? "bg-[#1D1D1F]" : "bg-white"
-                                  }
-                                />
-                              </div>
-
+                          <FrostCard className="p-2.5">
+                            <div className="flex gap-2.5">
                               <div
-                                ref={scrubRef}
-                                className={`mt-2 h-1.5 cursor-pointer rounded-full ${
-                                  isLight ? "bg-black/10" : "bg-white/15"
-                                }`}
-                                onPointerDown={handleScrubPointer}
+                                className={`h-12 w-12 shrink-0 rounded-lg bg-gradient-to-br shadow-inner sm:h-14 sm:w-14 ${track.art}`}
                               >
+                                <div className="flex h-full w-full items-center justify-center">
+                                  <div className="h-4 w-4 rounded-full bg-black/25 ring-2 ring-white/25" />
+                                </div>
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[12px] font-semibold sm:text-[13px]">
+                                      {track.title}
+                                    </p>
+                                    <p className={`truncate text-[10px] sm:text-[11px] ${secondaryText}`}>
+                                      {track.artist}
+                                    </p>
+                                  </div>
+                                  <Waveform playing={isPlaying} colorClass="bg-white" />
+                                </div>
                                 <div
-                                  className="relative h-full rounded-full bg-gradient-to-r from-rose-400 to-violet-500"
-                                  style={{ width: `${progress * 100}%` }}
+                                  ref={scrubRef}
+                                  className="mt-2 h-1.5 cursor-pointer rounded-full bg-white/15"
+                                  onPointerDown={handleScrubPointer}
                                 >
-                                  <span className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white shadow" />
+                                  <div
+                                    className="relative h-full rounded-full bg-gradient-to-r from-rose-400 to-violet-500"
+                                    style={{ width: `${progress * 100}%` }}
+                                  >
+                                    <span className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white shadow" />
+                                  </div>
+                                </div>
+                                <div className={`mt-1 flex justify-between text-[9px] tabular-nums ${secondaryText}`}>
+                                  <span>{formatMmSs(progress * track.duration)}</span>
+                                  <span>{formatMmSs(track.duration)}</span>
                                 </div>
                               </div>
-                              <div
-                                className={`mt-1 flex justify-between text-[9px] tabular-nums ${secondaryText}`}
-                              >
-                                <span>
-                                  {formatMmSs(progress * track.duration)}
-                                </span>
-                                <span>{formatMmSs(track.duration)}</span>
-                              </div>
                             </div>
-                          </div>
-
-                          <div className="flex items-center justify-center gap-5">
-                            <button
-                              type="button"
-                              className={`${secondaryText} transition-opacity hover:opacity-100`}
-                              onClick={handlePrev}
-                              aria-label="Previous track"
-                            >
-                              <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                                isLight
-                                  ? "bg-[#1D1D1F] text-white"
-                                  : "bg-white text-[#1D1D1F]"
-                              }`}
-                              onClick={handlePlayPause}
-                              aria-label={isPlaying ? "Pause" : "Play"}
-                            >
-                              {isPlaying ? (
+                            <div className="mt-2 flex items-center justify-center gap-5">
+                              <button type="button" className={secondaryText} onClick={handlePrev} aria-label="Previous">
                                 <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
                                 </svg>
-                              ) : (
-                                <svg className="ml-0.5 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                                  <path d="M8 5v14l11-7z" />
-                                </svg>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className={`${secondaryText} transition-opacity hover:opacity-100`}
-                              onClick={handleNext}
-                              aria-label="Next track"
-                            >
-                              <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-                              </svg>
-                            </button>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-medium sm:text-[10px] ${mutedChip}`}
-                            >
-                              24° Clear · Open-Meteo
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playClickPop();
-                                setFocusOn((v) => !v);
-                              }}
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-medium sm:text-[10px] ${
-                                focusOn
-                                  ? "bg-violet-500/90 text-white"
-                                  : mutedChip
-                              }`}
-                            >
-                              {focusOn ? "Do Not Disturb" : "Focus"}
-                            </button>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-medium sm:text-[10px] ${mutedChip}`}
-                            >
-                              AirPods Pro 94%
-                            </span>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {activeTab === "timers" && (
-                        <motion.div
-                          key="timers"
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          className="space-y-3 py-1"
-                        >
-                          <div className="text-center">
-                            <p
-                              className={`text-[28px] font-light tabular-nums tracking-tight sm:text-[32px] ${
-                                timerSeconds > 0 && timerSeconds < 60
-                                  ? "text-amber-300"
-                                  : ""
-                              }`}
-                            >
-                              {formatMmSs(timerSeconds)}
-                            </p>
-                            <p className={`text-[10px] ${secondaryText}`}>
-                              {timerRunning
-                                ? "Counting down"
-                                : timerSeconds > 0
-                                  ? "Paused"
-                                  : "Quick start a timer"}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
-                            {[1, 5, 15].map((m) => (
-                              <button
-                                key={m}
-                                type="button"
-                                onClick={(e) => addTimer(m, e)}
-                                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                                  isLight
-                                    ? "bg-[#1D1D1F] text-white"
-                                    : "bg-white text-[#1D1D1F]"
-                                }`}
-                              >
-                                +{m}m
                               </button>
-                            ))}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playClickPop();
-                                if (timerSeconds > 0) setTimerRunning((r) => !r);
-                              }}
-                              className={`rounded-full px-3 py-1 text-[11px] font-medium ${mutedChip}`}
-                            >
-                              {timerRunning ? "Pause" : "Resume"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playClickPop();
-                                setTimerSeconds(0);
-                                setTimerRunning(false);
-                              }}
-                              className={`rounded-full px-3 py-1 text-[11px] font-medium ${mutedChip}`}
-                            >
-                              Reset
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1D1D1F]"
+                                onClick={handlePlayPause}
+                                aria-label={isPlaying ? "Pause" : "Play"}
+                              >
+                                {isPlaying ? (
+                                  <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                                  </svg>
+                                ) : (
+                                  <svg className="ml-0.5 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z" />
+                                  </svg>
+                                )}
+                              </button>
+                              <button type="button" className={secondaryText} onClick={handleNext} aria-label="Next">
+                                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                                </svg>
+                              </button>
+                            </div>
+                          </FrostCard>
                         </motion.div>
                       )}
 
@@ -910,29 +1651,19 @@ export default function NotchDemo() {
                           initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          className="space-y-2.5 py-1"
+                          className="space-y-2.5"
                         >
-                          <div className="flex items-center gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1D1D1F] to-[#3A3A3C] text-white shadow">
-                              <span className="text-sm">📱</span>
-                            </div>
+                          <FrostCard className="flex items-center gap-2 p-2.5">
+                            <span className="h-2 w-2 rounded-full bg-emerald-400" />
                             <div className="min-w-0">
-                              <p className="text-[12px] font-semibold">
-                                iPhone 17 Pro · Connected
-                              </p>
-                              <p className={`text-[10px] ${secondaryText}`}>
-                                Notchi Portal · Local drop
-                              </p>
+                              <p className="text-[13px] font-semibold text-white">iPhone 17 Pro</p>
+                              <p className="text-[11.5px] text-white/60">Connected · Local drop</p>
                             </div>
-                          </div>
+                          </FrostCard>
                           <button
                             type="button"
                             onClick={sendPortalFile}
-                            className={`flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-3 text-[11px] font-medium transition-colors ${
-                              isLight
-                                ? "border-black/15 bg-black/[0.03] hover:bg-black/[0.06]"
-                                : "border-white/20 bg-white/5 hover:bg-white/10"
-                            }`}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/5 px-3 py-3 text-[11px] font-medium text-white/85 transition-colors hover:bg-white/10"
                           >
                             {portalBusy ? "Sending…" : "Drop files or click Send Photo"}
                           </button>
@@ -942,58 +1673,12 @@ export default function NotchDemo() {
                                 initial={{ opacity: 0, y: 6, scale: 0.96 }}
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: 4 }}
-                                className={`rounded-lg px-3 py-2 text-center text-[11px] font-medium ${
-                                  isLight
-                                    ? "bg-emerald-500/15 text-emerald-800"
-                                    : "bg-emerald-400/20 text-emerald-100"
-                                }`}
+                                className="rounded-lg bg-emerald-400/20 px-3 py-2 text-center text-[11px] font-medium text-emerald-100"
                               >
                                 IMG_4821.HEIC received
                               </motion.div>
                             )}
                           </AnimatePresence>
-                        </motion.div>
-                      )}
-
-                      {activeTab === "status" && (
-                        <motion.div
-                          key="status"
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          className="grid grid-cols-2 gap-1.5 py-0.5"
-                        >
-                          {[
-                            { label: "Battery 87%", sub: "On Battery" },
-                            { label: "Weather 24°", sub: "Sunny" },
-                            {
-                              label: focusOn ? "Do Not Disturb" : "Focus Off",
-                              sub: "Click to toggle",
-                              action: () => setFocusOn((v) => !v),
-                            },
-                            { label: "AirPods Pro 94%", sub: "Connected" },
-                            {
-                              label: "Corner Gestures",
-                              sub: "Active",
-                              wide: true,
-                            },
-                          ].map((item) => (
-                            <button
-                              key={item.label}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playClickPop();
-                                item.action?.();
-                              }}
-                              className={`rounded-xl px-2.5 py-2 text-left ${mutedChip} ${
-                                "wide" in item && item.wide ? "col-span-2" : ""
-                              }`}
-                            >
-                              <p className="text-[11px] font-semibold">{item.label}</p>
-                              <p className={`text-[9px] ${secondaryText}`}>{item.sub}</p>
-                            </button>
-                          ))}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -1005,15 +1690,13 @@ export default function NotchDemo() {
         </div>
       </div>
 
-      {/* Bottom bezel + hinge */}
       <div className="relative h-3 rounded-b-md bg-gradient-to-b from-[#1C1C1E] to-[#0A0A0A] sm:h-4 sm:rounded-b-lg">
         <div className="absolute inset-x-[18%] top-0 h-px bg-white/10" />
       </div>
       <div className="mx-auto h-1.5 w-full rounded-b-xl bg-gradient-to-b from-[#2A2A2C] to-[#111] shadow-md" />
 
-      {/* Theme switcher */}
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {(["dark", "liquid-glass", "light"] as Theme[]).map((t) => (
+        {(["liquid-glass", "dark", "light"] as Theme[]).map((t) => (
           <button
             key={t}
             type="button"
@@ -1024,9 +1707,7 @@ export default function NotchDemo() {
                 : "bg-[#F8F8FA] text-[#6E6E73] hover:bg-[#F0F0F2]"
             }`}
           >
-            {t === "liquid-glass"
-              ? "Liquid Glass"
-              : t.charAt(0).toUpperCase() + t.slice(1)}
+            {t === "liquid-glass" ? "Liquid Glass" : t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>

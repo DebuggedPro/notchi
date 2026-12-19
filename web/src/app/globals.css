@@ -238,6 +238,233 @@ body {
 }
 
 /* ============================================
+   NOTCH DEMO — Obsidian Liquid Glass (v0.1.11)
+   ============================================ */
+.notch-obsidian-shell {
+  background: rgba(14, 15, 19, 0.92);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 0.85px rgba(255, 255, 255, 0.11),
+    0 18px 40px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.notch-ambient-glow {
+  background:
+    radial-gradient(
+      circle at var(--glow-x, 50%) var(--glow-y, 28%),
+      rgba(56, 189, 248, 0.28) 0%,
+      rgba(99, 102, 241, 0.14) 28%,
+      transparent 58%
+    );
+  opacity: 0.9;
+  mix-blend-mode: screen;
+  transition: background 0.18s ease-out;
+}
+
+.notch-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notch-action-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.11s ease;
+}
+
+.notch-action-pill:active {
+  transform: scale(0.95);
+}
+
+.notch-action-pill--focus {
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.notch-action-pill--danger {
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.notch-action-pill--focus:hover {
+  background: rgba(34, 211, 238, 0.22);
+  box-shadow:
+    0 0 0 1.35px transparent,
+    0 0 10px rgba(34, 211, 238, 0.45);
+  background-image: none;
+}
+
+.notch-action-pill--focus:hover::after,
+.notch-action-pill--danger:hover::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.35px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--notch-light-angle, 0deg),
+    #22d3ee,
+    #6366f1,
+    #22d3ee
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: notch-border-spin 1.4s linear infinite;
+}
+
+.notch-action-pill--danger:hover {
+  background: rgba(239, 68, 68, 0.18);
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.4);
+}
+
+.notch-action-pill--danger:hover::after {
+  background: conic-gradient(
+    from var(--notch-light-angle, 0deg),
+    #ef4444,
+    #f59e0b,
+    #ef4444
+  );
+}
+
+.notch-row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.notch-row-status--focus {
+  color: rgba(165, 243, 252, 0.95);
+}
+
+.notch-row-status--danger {
+  color: rgba(253, 186, 116, 0.95);
+}
+
+.notch-row-status--success {
+  color: rgba(134, 239, 172, 0.95);
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.notch-row-spinner {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: notch-spin 0.7s linear infinite;
+}
+
+@keyframes notch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.notch-orbital {
+  display: grid;
+  place-items: center;
+}
+
+.notch-orbital-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(184, 140, 255, 0.35);
+  width: calc(18px + var(--ring, 0) * 10px);
+  height: calc(18px + var(--ring, 0) * 10px);
+  animation: notch-orbital-spin calc(4s - var(--ring, 0) * 0.6s) linear infinite;
+}
+
+.notch-orbital-ring:nth-child(2) {
+  animation-direction: reverse;
+}
+
+.notch-orbital-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: rgba(184, 140, 255, 0.28);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+  z-index: 1;
+}
+
+.notch-orbital-core.is-active {
+  background: rgba(184, 140, 255, 0.55);
+}
+
+.notch-orbital-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #59ebf2;
+  box-shadow: 0 0 8px rgba(89, 235, 242, 0.8);
+  animation: notch-orbital-orbit 2.4s linear infinite;
+  z-index: 2;
+}
+
+@keyframes notch-orbital-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes notch-orbital-orbit {
+  from {
+    transform: rotate(0deg) translateX(16px) rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg) translateX(16px) rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch-action-pill--focus:hover::after,
+  .notch-action-pill--danger:hover::after,
+  .notch-row-spinner,
+  .notch-orbital-ring,
+  .notch-orbital-dot {
+    animation: none !important;
+  }
+}
+
+/* ============================================
    BUTTONS
    ============================================ */
 .btn-blue {
