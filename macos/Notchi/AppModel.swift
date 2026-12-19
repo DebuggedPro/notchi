@@ -79,6 +79,9 @@ final class AppModel: ObservableObject {
     @Published var todayOverview = TodayOverview()
     @Published var activityFeed: [ActivityFeedItem] = []
     @Published var aiAgents: [AIAgentStatus] = []
+    @Published var activeConversations: [ActiveConversation] = []
+    /// Mirrors UserDefaults `notchi.browserTabsEnabled` — opt-in so Automation is never prompted on launch.
+    @Published var browserTabsEnabled: Bool = UserDefaults.standard.bool(forKey: ActiveConversationsMonitor.browserTabsDefaultsKey)
     @Published var appUsageLive = AppUsageLiveSnapshot()
     @Published var appUsage24h = AppUsageDaySnapshot()
     @Published var appUsage7d = AppUsageWeekSnapshot()
@@ -102,6 +105,7 @@ final class AppModel: ObservableObject {
     private(set) var topCPUMonitor: TopCPUAppsMonitor!
     private(set) var todayMonitor: TodayOverviewMonitor!
     private(set) var aiMonitor: AIAgentsMonitor!
+    private(set) var activeConversationsMonitor: ActiveConversationsMonitor!
     private(set) var appUsageTracker: AppUsageTracker!
     var openSettings: (() -> Void)?
     var openSetup: (() -> Void)?
@@ -204,6 +208,7 @@ final class AppModel: ObservableObject {
         topCPUMonitor = TopCPUAppsMonitor(model: self)
         todayMonitor = TodayOverviewMonitor(model: self)
         aiMonitor = AIAgentsMonitor(model: self)
+        activeConversationsMonitor = ActiveConversationsMonitor(model: self)
         appUsageTracker = AppUsageTracker(model: self)
         refreshEQ()
     }
@@ -216,6 +221,7 @@ final class AppModel: ObservableObject {
         topCPUMonitor.start()
         todayMonitor.start()
         aiMonitor.start()
+        activeConversationsMonitor.start()
         if settings.data.portalEnabled { portal.start() }
         face.load()
         gestures.start()
@@ -231,11 +237,50 @@ final class AppModel: ObservableObject {
         topCPUMonitor.stop()
         todayMonitor.stop()
         aiMonitor.stop()
+        activeConversationsMonitor.stop()
         appUsageTracker.stop()
         portal.stop()
         face.stop()
         gestures.stop()
         equalizer.stopRoute()
+    }
+
+    /// Opt-in Browser Tabs discovery — may trigger a macOS Automation prompt the first time.
+    func setBrowserTabsEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: ActiveConversationsMonitor.browserTabsDefaultsKey)
+        browserTabsEnabled = enabled
+        activeConversationsMonitor.scanNow()
+    }
+
+    /// Explicit user action — may show the Accessibility trust dialog.
+    func requestWindowTitlesAccess() {
+        _ = CornerGestureManager.requestAccessibilityPrompt()
+        gestures.refreshAccessibility()
+        activeConversationsMonitor.scanNow()
+    }
+
+    /// Jump to the exact conversation / window / browser tab with per-row Opening… feedback.
+    func openConversation(_ conversation: ActiveConversation) {
+        let key = conversation.id
+        if let existing = appActionStates[key], existing.locksRow { return }
+        rememberSnapshot(
+            key: key,
+            name: conversation.appName,
+            bundleIdentifier: conversation.bundleIdentifier,
+            pid: Int(conversation.pid ?? 0),
+            isGUI: true
+        )
+        appActionTasks[key]?.cancel()
+        setAppAction(key, .switching)
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            ConversationJumper.open(conversation)
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            self.clearAppAction(key)
+        }
+        appActionTasks[key] = task
     }
 
     func toggleIsland() {

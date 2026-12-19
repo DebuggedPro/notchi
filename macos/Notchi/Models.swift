@@ -5,8 +5,35 @@ import NotchCore
 enum BuildInfo {
     static let version = "1.0.0"
     static let build = "1"
-    static let featureTarget = "Notchi 1.0"
+    static let featureTarget = "Notchi 1.0 · Active Conversations v0.1.12"
     static let unofficial = "Notchi for macOS and iOS."
+}
+
+/// Where an active conversation / focus target was discovered.
+enum ConversationSourceKind: String, Equatable {
+    case axWindow
+    case browserTab
+    case localSession
+    case ollamaModel
+    case runningApp
+}
+
+/// Live conversation / window / tab that the user can jump into with one click.
+struct ActiveConversation: Identifiable, Equatable {
+    let id: String
+    let appName: String
+    let bundleIdentifier: String?
+    let pid: pid_t?
+    let title: String
+    let summary: String
+    let statusBadge: String
+    let sourceKind: ConversationSourceKind
+    let windowTitleMatch: String?
+    let browserAppName: String?
+    let browserWindowIndex: Int?
+    let browserTabIndex: Int?
+    let deepLinkURL: String?
+    let lastActivityAt: Date?
 }
 
 enum AppearanceKind: String, Codable, CaseIterable, Identifiable {

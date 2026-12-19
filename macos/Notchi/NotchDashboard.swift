@@ -234,6 +234,85 @@ struct NotchEnergyPill: View {
     }
 }
 
+/// Compact glass row for a live conversation / window / tab with one-click Open.
+struct ActiveConversationRow: View {
+    @ObservedObject var model: AppModel
+    var conversation: ActiveConversation
+    var compact: Bool
+
+    @State private var hovering = false
+
+    var body: some View {
+        let actionState = model.appActionState(for: conversation.id)
+        let rowLocked = actionState?.locksRow == true
+        HStack(spacing: 8) {
+            NotchAppIcon(
+                bundleIdentifier: conversation.bundleIdentifier,
+                pid: conversation.pid.map { Int($0) },
+                name: conversation.appName,
+                size: compact ? 18 : 22
+            )
+            VStack(alignment: .leading, spacing: 1) {
+                Text(conversation.title)
+                    .font(.system(size: compact ? 11 : 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(conversation.summary)
+                    .font(.system(size: compact ? 9 : 9.5))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            conversationAction(state: actionState)
+        }
+        .padding(.horizontal, compact ? 8 : 9)
+        .padding(.vertical, compact ? 6 : 7)
+        .frame(minHeight: compact ? 36 : 44, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(hovering || rowLocked ? 0.1 : 0.06))
+        )
+        .luminousHoverChrome(
+            tone: .focus,
+            hovering: hovering && !rowLocked,
+            enabled: !rowLocked,
+            cornerRadius: 10,
+            shape: .rounded
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(hovering ? 0 : 0.08), lineWidth: 0.8)
+        )
+        .opacity(rowLocked ? 0.92 : 1)
+        .onHover { inside in
+            hovering = inside && !rowLocked
+        }
+        .notchPointingHand(enabled: !rowLocked)
+        .animation(.easeOut(duration: 0.16), value: actionState)
+    }
+
+    @ViewBuilder
+    private func conversationAction(state: AppRowActionState?) -> some View {
+        switch state {
+        case .switching:
+            AppRowProgressPill(label: "Opening…", progress: nil, tone: .focus)
+        case .closing(_, let stepLabel):
+            AppRowProgressPill(label: stepLabel, progress: nil, tone: .danger)
+        case .closed:
+            AppRowProgressPill(label: "Opened ✓", progress: 1, tone: .success)
+        case .needsAttention(let message):
+            Text(message)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.orange.opacity(0.9))
+                .lineLimit(1)
+        case .none:
+            InteractiveActionPill(title: "Open ↗", tone: .focus) {
+                model.openConversation(conversation)
+            }
+        }
+    }
+}
+
 struct NotchOSTipFooter: View {
     var tip: String
 
@@ -292,12 +371,37 @@ struct NotchTodayTab: View {
                 connectStrip(overview)
             }
 
+            if !model.activeConversations.isEmpty {
+                happeningNowStrip
+            }
+
             if !groups.isEmpty {
                 groupedShareBar(groups: groups)
             }
 
             NotchOSTipFooter(tip: model.osOptimizationTip)
         }
+    }
+
+    private var happeningNowStrip: some View {
+        let top = Array(model.activeConversations.prefix(2))
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                NotchSectionLabel(text: "Happening Now")
+                Spacer(minLength: 4)
+                Text("\(model.activeConversations.count)")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+            }
+            ForEach(top) { conversation in
+                ActiveConversationRow(model: model, conversation: conversation, compact: true)
+            }
+        }
+        .padding(8)
+        .frostedGlassCard(radius: 12)
     }
 
     private func enrichedDetail(_ row: AppUsageSummaryRow) -> AppUsageSummaryRow {
@@ -963,6 +1067,7 @@ struct NotchActivityTab: View {
 struct NotchAITab: View {
     @ObservedObject var model: AppModel
     @State private var hoveredAgentID: String?
+    @AppStorage(ActiveConversationsMonitor.browserTabsDefaultsKey) private var browserTabsEnabled = false
 
     private struct ShareSegment: Identifiable {
         var id: String
@@ -978,6 +1083,7 @@ struct NotchAITab: View {
         let totalCPU = agents.reduce(0.0) { $0 + $1.cpuPercent }
         let combinedTier = EnergyTier.from(score: EnergyMetrics.impactScore(cpuPercent: totalCPU, memoryMB: totalRAM))
         let segments = shareSegments(agents)
+        let conversations = Array(model.activeConversations.prefix(4))
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 10) {
@@ -1052,8 +1158,51 @@ struct NotchAITab: View {
                 }
             }
 
+            activeConversationsSection(conversations)
+
             NotchOSTipFooter(tip: model.aiOptimizationTip)
         }
+        .onChange(of: browserTabsEnabled) { _, enabled in
+            model.setBrowserTabsEnabled(enabled)
+        }
+    }
+
+    private func activeConversationsSection(_ conversations: [ActiveConversation]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                NotchSectionLabel(text: "Active Conversations")
+                Text("\(model.activeConversations.count)")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                Spacer(minLength: 4)
+                if !model.accessibilityGranted {
+                    InteractiveActionPill(title: "Window Titles", tone: .accent, compact: true) {
+                        model.requestWindowTitlesAccess()
+                    }
+                }
+                if !browserTabsEnabled {
+                    InteractiveActionPill(title: "Connect Browser Tabs", tone: .accent, compact: true) {
+                        browserTabsEnabled = true
+                    }
+                }
+            }
+
+            if conversations.isEmpty {
+                Text("Local sessions appear instantly. Enable Window Titles or Browser Tabs for live jumps.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(conversations) { conversation in
+                    ActiveConversationRow(model: model, conversation: conversation, compact: false)
+                }
+            }
+        }
+        .padding(8)
+        .frostedGlassCard(radius: 12)
     }
 
     private func shareSegments(_ agents: [AIAgentStatus]) -> [ShareSegment] {
