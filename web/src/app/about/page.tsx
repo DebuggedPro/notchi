@@ -7,14 +7,7 @@ import { CloudLeft, CloudRight } from "@/components/Clouds";
 import { BadgeMascot, InteractiveMascot } from "@/components/Mascot";
 import { triggerMascotEvent } from "@/lib/mascotContext";
 import { playClickPop, playHoverTick } from "@/lib/sound";
-
-function AppleIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} width="14" height="17" viewBox="0 0 14 17" fill="currentColor">
-      <path d="M13.5 12.566c-.324.75-.714 1.44-1.172 2.072-.625.864-1.136 1.462-1.53 1.794-.612.546-1.268.826-1.97.842-.504 0-1.112-.143-1.82-.432-.71-.288-1.362-.431-1.958-.431-.625 0-1.295.143-2.012.431-.718.29-1.296.44-1.737.455-.673.028-1.344-.26-2.013-.866-.427-.363-.96-.986-1.6-1.869-.686-.943-1.25-2.036-1.692-3.282C.666 9.887.5 8.57.5 7.293c0-1.47.318-2.738.953-3.8.5-.853 1.165-1.526 1.998-2.02.833-.494 1.733-.746 2.702-.762.535 0 1.236.166 2.108.49.869.327 1.427.493 1.67.493.182 0 .8-.194 1.848-.58.99-.358 1.826-.507 2.513-.448 1.857.15 3.252.882 4.18 2.2-1.66 1.007-2.482 2.416-2.466 4.223.015 1.407.525 2.579 1.527 3.51.455.432.962.766 1.527 1.002-.122.356-.252.697-.39 1.024zM10.372.166c0 1.103-.403 2.133-1.206 3.085-.969 1.132-2.14 1.786-3.412 1.683a3.432 3.432 0 01-.026-.418c0-1.059.461-2.192 1.28-3.118.408-.47.928-.86 1.56-1.17.63-.307 1.226-.476 1.788-.507.016.148.016.297.016.445z" />
-    </svg>
-  );
-}
+import { AppleIcon } from "@/components/AppleIcon";
 
 function GitHubIcon({ className = "" }: { className?: string }) {
   return (
@@ -411,7 +404,7 @@ open Notchi.xcworkspace`}</pre>
                 className="btn-blue"
                 onClick={handleDownloadClick}
               >
-                <AppleIcon className="w-4 h-5 shrink-0" />
+                <AppleIcon className="w-5 h-5 shrink-0" />
                 Download for Mac
               </InteractiveButton>
               <InteractiveButton
