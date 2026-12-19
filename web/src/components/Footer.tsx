@@ -12,7 +12,7 @@ const footerLinks = {
     { name: "About", href: "/about" },
   ],
   download: [
-    { name: "macOS", href: "https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip" },
+    { name: "macOS", href: "https://github.com/DebuggedPro/notchi/releases/latest/download/Notchi.dmg" },
     { name: "iPhone", href: "https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa" },
     { name: "All releases", href: "https://github.com/DebuggedPro/notchi/releases" },
   ],

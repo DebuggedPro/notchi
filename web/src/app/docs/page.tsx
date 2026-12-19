@@ -120,7 +120,7 @@ export default function DocsPage() {
                   <div>
                     <p className="text-[#1D1D1F] font-medium">Download the ZIP</p>
                     <p className="text-[#6E6E73] text-sm mt-1">
-                      Download <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi-macOS.zip</code> from the{" "}
+                      Download <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi.dmg</code> from the{" "}
                       <a href="https://github.com/DebuggedPro/notchi/releases/latest" className="text-[#3B82F6] hover:underline" target="_blank" rel="noopener noreferrer">
                         releases page
                       </a>.
@@ -130,9 +130,9 @@ export default function DocsPage() {
                 <li className="flex items-start gap-4">
                   <span className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center flex-shrink-0">2</span>
                   <div>
-                    <p className="text-[#1D1D1F] font-medium">Unzip and move to Applications</p>
+                    <p className="text-[#1D1D1F] font-medium">Open DMG and drag to Applications</p>
                     <p className="text-[#6E6E73] text-sm mt-1">
-                      Double-click the ZIP to unzip <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi.app</code>, then move it to your Applications folder.
+                      Double-click the DMG to open it, then drag <code className="bg-[#F8F8FA] px-1.5 py-0.5 rounded">Notchi</code> into <strong>Applications</strong>.
                     </p>
                   </div>
                 </li>

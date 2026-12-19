@@ -126,7 +126,7 @@ export default function ChangelogPage() {
               {release.latest && (
                 <div className="mt-8">
                   <a
-                    href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip"
+                    href="https://github.com/DebuggedPro/notchi/releases/latest/download/Notchi.dmg"
                     className="btn-blue inline-flex"
                   >
                     <AppleIcon className="w-5 h-5 shrink-0" />
