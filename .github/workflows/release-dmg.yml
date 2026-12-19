@@ -1,0 +1,87 @@
+name: Release macOS DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g., v0.1.2)"
+        required: true
+        default: "v0.1.2"
+      release_name:
+        description: "Release name (optional, defaults to tag)"
+        required: false
+
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install icon dependencies
+        run: pip install pillow cairosvg
+
+      - name: Regenerate app icons
+        run: python scripts/make-icons.py
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Build DMG and ZIP
+        run: ./scripts/build-dmg.sh
+
+      - name: Determine tag
+        id: tag
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ github.event.inputs.release_name || github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          NAME="${{ steps.tag.outputs.name }}"
+          
+          if gh release view "$TAG" &>/dev/null; then
+            echo "Release $TAG exists, uploading assets..."
+            gh release upload "$TAG" \
+              dist/Notchi.dmg \
+              dist/Notchi-macOS.zip \
+              --clobber
+          else
+            echo "Creating release $TAG..."
+            gh release create "$TAG" \
+              dist/Notchi.dmg \
+              dist/Notchi-macOS.zip \
+              --title "$NAME" \
+              --latest \
+              --generate-notes
+          fi
+
+      - name: Summary
+        run: |
+          echo "## Release Assets" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| File | Size |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh dist/*.dmg dist/*.zip | awk '{print "| " $NF " | " $5 " |"}' >> "$GITHUB_STEP_SUMMARY"

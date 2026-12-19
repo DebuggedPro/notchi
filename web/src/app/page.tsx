@@ -584,7 +584,7 @@ export default function Home() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <InteractiveButton
-                href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip"
+                href="https://github.com/DebuggedPro/notchi/releases/latest/download/Notchi.dmg"
                 className="btn-blue"
                 onClick={handleDownloadClick}
                 external
