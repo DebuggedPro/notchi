@@ -161,6 +161,7 @@ final class TopCPUAppsMonitor {
 
             DispatchQueue.main.async {
                 guard let self else { return }
+                let elapsed = self.previousSampleAt.map { now.timeIntervalSince($0) } ?? 2
                 self.inFlight = false
                 self.previousSystemTicks = system.ticks
                 self.previousTaskCPU = taskSnap.rawCPU
@@ -175,6 +176,13 @@ final class TopCPUAppsMonitor {
                 history.append(sample)
                 if history.count > 30 { history.removeFirst(history.count - 30) }
                 self.model.cpuHistory = history
+                let front = NSWorkspace.shared.frontmostApplication
+                self.model.appUsageTracker.tick(
+                    apps: top,
+                    frontmostBundle: front?.bundleIdentifier,
+                    frontmostName: front?.localizedName,
+                    elapsed: elapsed
+                )
                 self.model.rebuildActivityFeed()
             }
         }

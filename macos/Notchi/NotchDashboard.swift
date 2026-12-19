@@ -8,11 +8,12 @@ struct NotchAppIcon: View {
     var bundleIdentifier: String?
     var pid: Int?
     var name: String?
+    var iconPath: String? = nil
     var size: CGFloat = 16
 
     var body: some View {
         Group {
-            if let image = AppIconLookup.image(bundleIdentifier: bundleIdentifier, pid: pid, name: name) {
+            if let image = AppIconLookup.image(iconPath: iconPath, bundleIdentifier: bundleIdentifier, pid: pid, name: name) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
@@ -25,6 +26,153 @@ struct NotchAppIcon: View {
                     .frame(width: size, height: size)
             }
         }
+    }
+}
+
+struct NotchScopePill: View {
+    var scopes: [AppUsageScope]
+    @Binding var selection: AppUsageScope
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(scopes) { scope in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { selection = scope }
+                } label: {
+                    Text(scope.title)
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(selection == scope ? Color.black : Color.white.opacity(0.7))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(selection == scope ? Color.white : Color.white.opacity(0.08))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+    }
+}
+
+/// Compact icon halo dock — real macOS app icons with time / RAM badges.
+struct NotchIconHaloDock: View {
+    var rows: [AppUsageSummaryRow]
+    var badgeMode: BadgeMode = .duration
+    @Binding var selectedID: String?
+
+    enum BadgeMode {
+        case duration
+        case memory
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(rows.prefix(8)) { row in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            if selectedID == row.id {
+                                AppIconLookup.activate(bundleIdentifier: row.bundleIdentifier, pid: row.primaryPID)
+                                selectedID = nil
+                            } else {
+                                selectedID = row.id
+                            }
+                        }
+                    } label: {
+                        VStack(spacing: 4) {
+                            ZStack {
+                                Circle()
+                                    .stroke(
+                                        AngularGradient(
+                                            colors: [
+                                                NotchPalette.category(row.category),
+                                                NotchPalette.category(row.category).opacity(0.25),
+                                                NotchPalette.category(row.category)
+                                            ],
+                                            center: .center
+                                        ),
+                                        lineWidth: 2
+                                    )
+                                    .frame(width: 40, height: 40)
+                                    .opacity(selectedID == row.id || row.isLive ? 1 : 0.55)
+                                NotchAppIcon(
+                                    bundleIdentifier: row.bundleIdentifier,
+                                    pid: row.primaryPID,
+                                    name: row.name,
+                                    iconPath: row.iconPath,
+                                    size: 32
+                                )
+                            }
+                            Text(badge(for: row))
+                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(1)
+                        }
+                        .frame(width: 52)
+                    }
+                    .buttonStyle(.plain)
+                    .help(detailHelp(row))
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .frame(height: 56)
+    }
+
+    private func badge(for row: AppUsageSummaryRow) -> String {
+        switch badgeMode {
+        case .duration:
+            return AppUsageFormat.duration(row.displaySeconds)
+        case .memory:
+            return EnergyMetrics.formatMemory(row.memoryMB > 0 ? row.memoryMB : row.peakMemoryMB)
+        }
+    }
+
+    private func detailHelp(_ row: AppUsageSummaryRow) -> String {
+        let active = AppUsageFormat.duration(row.activeSeconds)
+        let running = AppUsageFormat.duration(row.runningSeconds)
+        return "\(row.name) · active \(active) · running \(running) · \(EnergyMetrics.formatMemory(max(row.memoryMB, row.peakMemoryMB))) · \(row.energyTier.title)"
+    }
+}
+
+struct NotchUsageDetailPill: View {
+    var row: AppUsageSummaryRow
+
+    var body: some View {
+        HStack(spacing: 8) {
+            NotchAppIcon(
+                bundleIdentifier: row.bundleIdentifier,
+                pid: row.primaryPID,
+                name: row.name,
+                iconPath: row.iconPath,
+                size: 18
+            )
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text("24h \(AppUsageFormat.duration(row.runningSeconds)) · active \(AppUsageFormat.duration(row.activeSeconds)) · \(EnergyMetrics.formatMemory(max(row.memoryMB, row.peakMemoryMB)))")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            NotchEnergyPill(tier: row.energyTier)
+            Button {
+                AppIconLookup.activate(bundleIdentifier: row.bundleIdentifier, pid: row.primaryPID)
+            } label: {
+                Image(systemName: "arrow.up.forward.app")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frostedGlassCard(radius: 10)
     }
 }
 
@@ -123,15 +271,34 @@ struct NotchOSTipFooter: View {
 
 struct NotchTodayTab: View {
     @ObservedObject var model: AppModel
+    @State private var pulseScope: AppUsageScope = .day24h
+    @State private var selectedHaloID: String?
 
     var body: some View {
         let overview = model.todayOverview
         let groups = model.appCategoryGroups
         let needsConnect = !overview.calendarAuthorized || !overview.remindersAuthorized
+        let haloRows = pulseScope == .week7d ? model.appUsage7d.rows : model.appUsage24h.rows
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
                 energyPulseCard
                 upcomingSessionsCard(overview)
+            }
+
+            if !haloRows.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        NotchSectionLabel(text: "App runtime")
+                        Spacer(minLength: 4)
+                        NotchScopePill(scopes: [.day24h, .week7d], selection: $pulseScope)
+                    }
+                    NotchIconHaloDock(rows: haloRows, selectedID: $selectedHaloID)
+                    if let selected = haloRows.first(where: { $0.id == selectedHaloID }) {
+                        NotchUsageDetailPill(row: enrichedDetail(selected))
+                    }
+                }
+                .padding(8)
+                .frostedGlassCard(radius: 12)
             }
 
             if needsConnect {
@@ -144,6 +311,17 @@ struct NotchTodayTab: View {
 
             NotchOSTipFooter(tip: model.osOptimizationTip)
         }
+    }
+
+    private func enrichedDetail(_ row: AppUsageSummaryRow) -> AppUsageSummaryRow {
+        var next = row
+        if pulseScope == .week7d {
+            // Show 7d totals with 24h active as comparison when available.
+            if let day = model.appUsage24h.rows.first(where: { $0.id == row.id }) {
+                next.activeSeconds = day.activeSeconds
+            }
+        }
+        return next
     }
 
     private var energyPulseCard: some View {
@@ -170,6 +348,9 @@ struct NotchTodayTab: View {
             topMemory = nil
         }
         let tier = model.systemEnergyTier
+        let runtimeTotal = pulseScope == .week7d
+            ? model.appUsage7d.totalRunningSeconds
+            : model.appUsage24h.totalRunningSeconds
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 NotchSectionLabel(text: "Energy & OS")
@@ -189,12 +370,17 @@ struct NotchTodayTab: View {
                         .foregroundStyle(.white)
                 }
                 .frame(width: 44, height: 44)
-                .padding(4) // keep stroke fully inside the card — never clipped
+                .padding(4)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("RAM \(String(format: "%.0f%%", model.memoryPressurePercent))")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
-                    if let topName, let topMemory {
+                    if runtimeTotal > 30 {
+                        Text("\(pulseScope.title) · \(AppUsageFormat.duration(runtimeTotal))")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .lineLimit(1)
+                    } else if let topName, let topMemory {
                         Text("\(topName) · \(EnergyMetrics.formatMemory(topMemory))")
                             .font(.system(size: 10))
                             .foregroundStyle(.white.opacity(0.55))
@@ -322,46 +508,217 @@ struct NotchTodayTab: View {
 
 struct NotchActivityTab: View {
     @ObservedObject var model: AppModel
+    @State private var scope: AppUsageScope = .live
+    @State private var selectedHaloID: String?
+    @State private var expandedRowID: String?
 
     var body: some View {
-        let groups = model.appCategoryGroups
-        let apps = model.topCPUApps
-        let totalWeight = max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
-
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                NotchSectionLabel(text: "Live CPU")
-                Spacer()
+                NotchSectionLabel(text: "Apps & Energy")
+                Spacer(minLength: 6)
                 Text(String(format: "%.0f%% · Mem %.0f%%", model.cpu, model.memoryPressurePercent))
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.7))
-                NotchEnergyPill(tier: model.systemEnergyTier)
+                NotchScopePill(scopes: [.live, .day24h, .week7d], selection: $scope)
             }
 
-            cpuSparkline
-                .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .frostedGlassCard(radius: 12)
+            let haloRows = haloRowsForScope
+            if !haloRows.isEmpty {
+                NotchIconHaloDock(
+                    rows: haloRows,
+                    badgeMode: scope == .live ? .memory : .duration,
+                    selectedID: $selectedHaloID
+                )
+                if let selected = haloRows.first(where: { $0.id == selectedHaloID }) {
+                    NotchUsageDetailPill(row: selected)
+                }
+            }
 
+            switch scope {
+            case .live:
+                liveBody
+            case .day24h:
+                dayBody
+            case .week7d:
+                weekBody
+            }
+
+            NotchOSTipFooter(tip: model.osOptimizationTip)
+        }
+    }
+
+    private var haloRowsForScope: [AppUsageSummaryRow] {
+        switch scope {
+        case .live: return model.appUsageLive.rows
+        case .day24h: return model.appUsage24h.rows
+        case .week7d: return model.appUsage7d.rows
+        }
+    }
+
+    // MARK: Live
+
+    private var liveBody: some View {
+        let groups = model.appCategoryGroups
+        let apps = model.topCPUApps
+        let totalWeight = max(apps.map(\.consumptionShareWeight).reduce(0, +), 0.01)
+        return VStack(alignment: .leading, spacing: 8) {
             if !groups.isEmpty {
                 groupedConsumptionGraph(groups)
             }
-
             if apps.isEmpty {
                 Text("Sampling CPU…")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             } else {
                 VStack(spacing: 3) {
-                    ForEach(apps.prefix(6)) { app in
+                    ForEach(apps.prefix(5)) { app in
                         compactCPURow(app, totalWeight: totalWeight)
                     }
                 }
             }
+        }
+    }
 
-            NotchOSTipFooter(tip: model.osOptimizationTip)
+    // MARK: 24h
+
+    private var dayBody: some View {
+        let snap = model.appUsage24h
+        let maxHour = max(snap.hourly.map(\.activeSeconds).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("24h Total")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text(AppUsageFormat.duration(snap.totalRunningSeconds))
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Active")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text(AppUsageFormat.duration(snap.totalActiveSeconds))
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(NotchPalette.green)
+                    }
+                }
+
+                Chart {
+                    ForEach(snap.hourly) { point in
+                        BarMark(
+                            x: .value("Hour", point.hour),
+                            y: .value("Time", max(point.activeSeconds, point.activeSeconds > 0 ? point.activeSeconds : 0))
+                        )
+                        .foregroundStyle(NotchPalette.category(point.category).opacity(point.activeSeconds > 0 ? 0.9 : 0.12))
+                        .cornerRadius(2)
+                    }
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartYScale(domain: 0...(maxHour * 1.08))
+                .frame(height: 42)
+                .clipped()
+
+                if !snap.rows.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(snap.rows.prefix(5)) { row in
+                            HStack(spacing: 4) {
+                                NotchAppIcon(
+                                    bundleIdentifier: row.bundleIdentifier,
+                                    pid: row.primaryPID,
+                                    name: row.name,
+                                    iconPath: row.iconPath,
+                                    size: 14
+                                )
+                                Text(AppUsageFormat.duration(row.runningSeconds))
+                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.7))
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.white.opacity(0.07)))
+                        }
+                    }
+                }
+            }
+            .padding(10)
+            .frostedGlassCard(radius: 12)
+
+            VStack(spacing: 3) {
+                ForEach(snap.rows.prefix(5)) { row in
+                    usageRow(row, maxSeconds: max(snap.rows.first?.runningSeconds ?? 1, 1), showDailyAvg: false)
+                }
+            }
+        }
+    }
+
+    // MARK: 7d
+
+    private var weekBody: some View {
+        let snap = model.appUsage7d
+        let stackCategories: [AppCategory] = [.aiAssistants, .devTools, .browsers, .mediaComms]
+        let marks: [(id: String, day: String, category: AppCategory, hours: Double)] = snap.daily.flatMap { day in
+            stackCategories.compactMap { category in
+                let value = day.secondsByCategory[category] ?? 0
+                guard value > 0 else { return nil }
+                return ("\(day.dayKey)-\(category.rawValue)", day.weekdayLabel, category, value / 3600)
+            }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("7-Day Total")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text(AppUsageFormat.duration(snap.totalRunningSeconds))
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    if let top = snap.topCategoryShare.first {
+                        Text("\(top.category.shortTitle) \(Int(top.percent))%")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(NotchPalette.category(top.category))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(NotchPalette.category(top.category).opacity(0.16)))
+                    }
+                }
+
+                Chart {
+                    ForEach(marks, id: \.id) { mark in
+                        BarMark(
+                            x: .value("Day", mark.day),
+                            y: .value("Time", mark.hours)
+                        )
+                        .foregroundStyle(NotchPalette.category(mark.category))
+                        .cornerRadius(2)
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(Color.white.opacity(0.45))
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                }
+                .chartYAxis(.hidden)
+                .frame(height: 52)
+                .clipped()
+            }
+            .padding(10)
+            .frostedGlassCard(radius: 12)
+
+            VStack(spacing: 3) {
+                ForEach(snap.rows.prefix(5)) { row in
+                    usageRow(row, maxSeconds: max(snap.rows.first?.runningSeconds ?? 1, 1), showDailyAvg: true)
+                }
+            }
         }
     }
 
@@ -405,66 +762,25 @@ struct NotchActivityTab: View {
         .frostedGlassCard(radius: 12)
     }
 
-    private var cpuSparkline: some View {
-        let history = model.cpuHistory
-        return Chart {
-            ForEach(history) { sample in
-                AreaMark(
-                    x: .value("Time", sample.date),
-                    y: .value("CPU", sample.cpuPercent)
-                )
-                .interpolationMethod(.catmullRom)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [NotchPalette.blue.opacity(0.45), NotchPalette.blue.opacity(0.02)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                LineMark(
-                    x: .value("Time", sample.date),
-                    y: .value("CPU", sample.cpuPercent)
-                )
-                .interpolationMethod(.catmullRom)
-                .foregroundStyle(NotchPalette.blue)
-                .lineStyle(StrokeStyle(lineWidth: 1.6))
-            }
-            if let last = history.last {
-                PointMark(
-                    x: .value("Time", last.date),
-                    y: .value("CPU", last.cpuPercent)
-                )
-                .foregroundStyle(.white)
-                .symbolSize(28)
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis {
-            AxisMarks(position: .leading, values: [0, 50, 100]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.white.opacity(0.08))
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text("\(Int(number))")
-                            .font(.system(size: 7.5))
-                            .foregroundStyle(.white.opacity(0.35))
-                    }
-                }
-            }
-        }
-        .chartYScale(domain: 0...100)
-        .padding(.leading, 2)
-        .clipped()
-    }
-
     private func compactCPURow(_ app: TopCPUApp, totalWeight: Double) -> some View {
         let share = CGFloat(min(1, app.consumptionShareWeight / totalWeight))
+        let uptime = model.appUsageLive.rows.first(where: {
+            $0.bundleIdentifier == app.bundleIdentifier || $0.name == app.name
+        })?.sessionUptimeSeconds ?? 0
         return HStack(spacing: 8) {
             NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID, name: app.name, size: 16)
-            Text(app.name)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .frame(minWidth: 72, maxWidth: 110, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.name)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if uptime > 30 {
+                    Text(AppUsageFormat.duration(uptime))
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            .frame(minWidth: 72, maxWidth: 110, alignment: .leading)
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
@@ -499,18 +815,6 @@ struct NotchActivityTab: View {
                     .background(Capsule().fill(.white.opacity(0.12)))
             }
             .buttonStyle(.plain)
-
-            Button {
-                AppIconLookup.quit(bundleIdentifier: app.bundleIdentifier, pid: app.primaryPID)
-            } label: {
-                Text("Quit")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(.white.opacity(0.08)))
-            }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
@@ -518,6 +822,99 @@ struct NotchActivityTab: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.white.opacity(0.04))
         )
+    }
+
+    private func usageRow(_ row: AppUsageSummaryRow, maxSeconds: Double, showDailyAvg: Bool) -> some View {
+        let share = CGFloat(min(1, row.runningSeconds / max(maxSeconds, 1)))
+        let expanded = expandedRowID == row.id
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                expandedRowID = expanded ? nil : row.id
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    NotchAppIcon(
+                        bundleIdentifier: row.bundleIdentifier,
+                        pid: row.primaryPID,
+                        name: row.name,
+                        iconPath: row.iconPath,
+                        size: 28
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(row.name)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(row.category.shortTitle)
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(NotchPalette.category(row.category))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(NotchPalette.category(row.category).opacity(0.16)))
+                        }
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.08))
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                NotchPalette.category(row.category),
+                                                NotchPalette.category(row.category).opacity(0.55)
+                                            ],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(width: max(4, proxy.size.width * share))
+                            }
+                        }
+                        .frame(height: 5)
+                    }
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(AppUsageFormat.duration(row.runningSeconds))
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.9))
+                        if showDailyAvg {
+                            Text(AppUsageFormat.dailyAverage(totalSeconds: row.runningSeconds))
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.45))
+                        } else {
+                            Text("\(Int(row.sharePercent))%")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.45))
+                        }
+                    }
+                    .frame(width: 58, alignment: .trailing)
+                }
+                if expanded {
+                    HStack(spacing: 8) {
+                        Text("Active \(AppUsageFormat.duration(row.activeSeconds))")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(NotchPalette.green)
+                        Text("Bg \(AppUsageFormat.duration(max(0, row.runningSeconds - row.activeSeconds)))")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                        Spacer()
+                        Text(EnergyMetrics.formatMemory(max(row.memoryMB, row.peakMemoryMB)))
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                        NotchEnergyPill(tier: row.energyTier)
+                    }
+                    .padding(.leading, 36)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(expanded ? 0.08 : 0.04))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -636,6 +1033,22 @@ struct NotchAITab: View {
 
     private func agentTile(_ agent: AIAgentStatus) -> some View {
         let hovering = hoveredAgentID == agent.id
+        let runtime = model.aiRuntimeOverlays[agent.id]
+        let todaySeconds = runtime?.0 ?? 0
+        let weekSeconds = runtime?.1 ?? 0
+        let runtimeLabel: String = {
+            if todaySeconds >= 60 {
+                return "\(AppUsageFormat.duration(todaySeconds)) today"
+            }
+            if weekSeconds >= 60 {
+                return "\(AppUsageFormat.duration(weekSeconds)) / 7d"
+            }
+            if let started = agent.started {
+                let up = Date().timeIntervalSince(started)
+                if up >= 60 { return "\(AppUsageFormat.duration(up)) session" }
+            }
+            return agent.resourceSubtitle
+        }()
         return Button {
             AppIconLookup.activate(bundleIdentifier: agent.bundleIdentifier, pid: nil)
         } label: {
@@ -661,7 +1074,7 @@ struct NotchAITab: View {
                             .font(.system(size: 8, weight: .bold))
                             .foregroundStyle(.white.opacity(hovering ? 0.75 : 0.28))
                     }
-                    Text(agent.resourceSubtitle)
+                    Text("\(EnergyMetrics.formatMemory(agent.memoryMB)) · \(runtimeLabel)")
                         .font(.system(size: 9.5))
                         .foregroundStyle(.white.opacity(0.5))
                         .lineLimit(1)

@@ -105,6 +105,7 @@ private struct NotchLayoutFingerprint: Equatable {
     var activeAICount: Int
     var aiAgentCount: Int
     var activityFeedCount: Int
+    var usageRowCount: Int
     var calendarAuthorized: Bool
     var meetingCount: Int
     var remindersAuthorized: Bool
@@ -143,6 +144,7 @@ private enum NotchSizeCalculator {
             activeAICount: model.activeAIAgents.count,
             aiAgentCount: min(8, model.aiAgents.count),
             activityFeedCount: min(1, model.appCategoryGroups.count),
+            usageRowCount: min(8, max(model.appUsage24h.rows.count, model.appUsageLive.rows.count)),
             calendarAuthorized: overview.calendarAuthorized,
             meetingCount: min(2, overview.meetings.filter { !$0.isAllDay && $0.end > Date() }.count),
             remindersAuthorized: overview.remindersAuthorized,
@@ -190,13 +192,14 @@ private enum NotchSizeCalculator {
         h += 34 // segmented tab bar
         switch model.notchTab {
         case .today:
-            // Compact OS Pulse ~ Media height: energy+upcoming (~96) + optional connect (~32) + share (~40) + tip (~28)
+            // Energy+upcoming (~96) + icon halo runtime (~78) + optional connect (~32) + share (~40) + tip (~28)
             h += 172
+            if !model.appUsage24h.rows.isEmpty || !model.appUsage7d.rows.isEmpty { h += 78 }
             if !model.todayOverview.calendarAuthorized || !model.todayOverview.remindersAuthorized { h += 34 }
             if !model.appCategoryGroups.isEmpty { h += 42 }
         case .activity:
-            // Sparkline (~68) + grouped share (~56) + single-line apps (~30 each) + tip (~28)
-            h += 68 + 56 + CGFloat(min(6, max(1, model.topCPUApps.count)) * 30) + 28
+            // Scope + icon halo (~70) + summary/chart (~110) + rows (~32 each) + tip (~28)
+            h += 70 + 110 + CGFloat(min(5, max(1, model.topCPUApps.count)) * 32) + 28
         case .ai:
             // Compact header (~74) + 2-col tiles (~56 each row) + tip (~28)
             let rows = CGFloat((min(8, max(1, model.aiAgents.count)) + 1) / 2)
@@ -217,9 +220,9 @@ private enum NotchSizeCalculator {
         let tabCap: CGFloat
         switch model.notchTab {
         case .today:
-            tabCap = 350
+            tabCap = 380
         case .activity, .ai:
-            tabCap = 400
+            tabCap = 420
         default:
             tabCap = NotchMotion.maxNotchHeight
         }

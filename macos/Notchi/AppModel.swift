@@ -79,6 +79,12 @@ final class AppModel: ObservableObject {
     @Published var todayOverview = TodayOverview()
     @Published var activityFeed: [ActivityFeedItem] = []
     @Published var aiAgents: [AIAgentStatus] = []
+    @Published var appUsageLive = AppUsageLiveSnapshot()
+    @Published var appUsage24h = AppUsageDaySnapshot()
+    @Published var appUsage7d = AppUsageWeekSnapshot()
+    @Published var appUsageRevision: UInt64 = 0
+    /// AI agent id → (24h running seconds, 7d running seconds)
+    @Published var aiRuntimeOverlays: [String: (Double, Double)] = [:]
     @Published var showArrival = false
     @Published var incomingImage: NSImage?
     @Published var incomingEffect: PortalEffect?
@@ -94,6 +100,7 @@ final class AppModel: ObservableObject {
     private(set) var topCPUMonitor: TopCPUAppsMonitor!
     private(set) var todayMonitor: TodayOverviewMonitor!
     private(set) var aiMonitor: AIAgentsMonitor!
+    private(set) var appUsageTracker: AppUsageTracker!
     var openSettings: (() -> Void)?
     var openSetup: (() -> Void)?
     var makeNotchKey: (() -> Void)?
@@ -193,6 +200,7 @@ final class AppModel: ObservableObject {
         topCPUMonitor = TopCPUAppsMonitor(model: self)
         todayMonitor = TodayOverviewMonitor(model: self)
         aiMonitor = AIAgentsMonitor(model: self)
+        appUsageTracker = AppUsageTracker(model: self)
         refreshEQ()
     }
 
@@ -200,6 +208,7 @@ final class AppModel: ObservableObject {
         player.start()
         activities.start()
         system.start()
+        appUsageTracker.start()
         topCPUMonitor.start()
         todayMonitor.start()
         aiMonitor.start()
@@ -218,6 +227,7 @@ final class AppModel: ObservableObject {
         topCPUMonitor.stop()
         todayMonitor.stop()
         aiMonitor.stop()
+        appUsageTracker.stop()
         portal.stop()
         face.stop()
         gestures.stop()
