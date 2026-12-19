@@ -158,7 +158,7 @@ export default function Home() {
               transition={{ delay: 0.32, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
               <BadgeMascot />
-              <span>v0.1.13 now available</span>
+              <span>v0.1.14 now available</span>
             </motion.div>
 
             {/* 0.46s — hero headline */}
@@ -300,7 +300,7 @@ export default function Home() {
               The real Notchi
             </h2>
             <p className="text-white/80 text-lg max-w-xl mx-auto">
-              Try the interactive v0.1.13 Clear iOS Liquid Glass menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
+              Try the interactive v0.1.14 Clear iOS Liquid Glass menu — switch Today / CPU / AI tabs, flip Live · 24h · 7d, and test Quit on any row.
             </p>
           </motion.div>
 
@@ -464,7 +464,7 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <p className="text-sm text-[#86868B] mb-4">New in v0.1.13</p>
+            <p className="text-sm text-[#86868B] mb-4">New in v0.1.14</p>
             <h2 className="text-section-title mb-4">
               More than a notch.
             </h2>
