@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import { isSoundEnabled, toggleSound, playClickPop, initAudio } from "@/lib/sound";
 
 const navItems = [
   { name: "Features", href: "/features" },
@@ -13,14 +14,44 @@ const navItems = [
   { name: "Docs", href: "/docs" },
 ];
 
-function ActivityBars() {
+function ActivityBars({ active, onClick }: { active: boolean; onClick: () => void }) {
   return (
-    <div className="activity-bars mr-2">
-      <div className="activity-bar" />
-      <div className="activity-bar" />
-      <div className="activity-bar" />
-      <div className="activity-bar" />
-    </div>
+    <button
+      onClick={onClick}
+      className="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 transition-colors"
+      aria-label={active ? "Mute sounds" : "Unmute sounds"}
+      title={active ? "Sound on (click to mute)" : "Sound off (click to unmute)"}
+    >
+      <div className="activity-bars mr-0">
+        {[0, 1, 2, 3].map((i) => (
+          <motion.div
+            key={i}
+            className="activity-bar"
+            style={{
+              backgroundColor: active ? "#1D1D1F" : "#CCCCCC",
+            }}
+            animate={
+              active
+                ? {
+                    scaleY: [1, 1.5, 0.8, 1.2, 1],
+                    transition: {
+                      duration: 0.6,
+                      repeat: Infinity,
+                      delay: i * 0.1,
+                      ease: "easeInOut",
+                    },
+                  }
+                : { scaleY: 0.3 }
+            }
+          />
+        ))}
+      </div>
+      {!active && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="w-6 h-0.5 bg-red-400 rotate-45 rounded-full" />
+        </div>
+      )}
+    </button>
   );
 }
 
@@ -35,6 +66,11 @@ function AppleIcon({ className = "" }: { className?: string }) {
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [soundActive, setSoundActive] = useState(() => {
+    if (typeof window === "undefined") return true;
+    initAudio();
+    return isSoundEnabled();
+  });
   const pathname = usePathname();
 
   useEffect(() => {
@@ -44,6 +80,12 @@ export default function Header() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const handleSoundToggle = useCallback(() => {
+    playClickPop();
+    const newState = toggleSound();
+    setSoundActive(newState);
   }, []);
 
   return (
@@ -102,8 +144,8 @@ export default function Header() {
           </nav>
 
           {/* Right side - Activity bars + Download button */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
-            <ActivityBars />
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <ActivityBars active={soundActive} onClick={handleSoundToggle} />
             <Link href="/#download" className="btn-black-pill">
               <AppleIcon className="w-3.5 h-4" />
               <span>Download Notchi</span>
@@ -168,6 +210,10 @@ export default function Header() {
                   {item.name}
                 </Link>
               ))}
+              <div className="flex items-center justify-between px-4 py-3 border-t border-black/5 mt-2 pt-4">
+                <span className="text-sm text-[#6E6E73]">Sound effects</span>
+                <ActivityBars active={soundActive} onClick={handleSoundToggle} />
+              </div>
               <Link
                 href="/#download"
                 className="btn-blue mt-3 text-center"
