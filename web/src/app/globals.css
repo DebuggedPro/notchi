@@ -104,6 +104,13 @@ body {
   box-shadow: var(--shadow-elevated);
 }
 
+/* Scrolled MacBook-notch header: keep ears + body seamless */
+.header-notch {
+  background: #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
 /* ============================================
    BUTTONS
    ============================================ */
