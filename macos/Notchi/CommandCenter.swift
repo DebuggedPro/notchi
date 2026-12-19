@@ -77,12 +77,8 @@ final class TopCPUAppsMonitor {
                 ))
             }
 
-            // First tick: no CPU deltas yet — rank by resident memory so the list fills instantly.
-            if prevTasks.isEmpty {
-                ranked.sort { $0.memoryMB > $1.memoryMB }
-            } else {
-                ranked.sort { $0.cpuPercent > $1.cpuPercent }
-            }
+            // Rank by energy impact (CPU + RAM/250) so idle high-RAM apps stay distinct — never flat bars.
+            ranked.sort { $0.energyImpactScore > $1.energyImpactScore }
             let top = Array(ranked.prefix(8))
             let now = Date()
             let sample = CPUSample(date: now, cpuPercent: system.percent, memoryPercent: memoryPercent)
@@ -554,7 +550,7 @@ final class AIAgentsMonitor {
                 }
                 self.model.aiAgents = next.sorted { lhs, rhs in
                     if lhs.working != rhs.working { return lhs.working && !rhs.working }
-                    return lhs.cpuPercent > rhs.cpuPercent
+                    return lhs.energyImpactScore > rhs.energyImpactScore
                 }
                 self.model.coding = next.filter(\.working).map {
                     CodingStatus(

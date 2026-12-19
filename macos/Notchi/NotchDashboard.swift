@@ -63,328 +63,227 @@ private enum NotchPalette {
     static let purple = Color(red: 0.72, green: 0.55, blue: 1.0)
     static let pink = Color(red: 0.98, green: 0.42, blue: 0.62)
     static let cyan = Color(red: 0.35, green: 0.92, blue: 0.95)
+
+    static func energy(_ tier: EnergyTier) -> Color {
+        switch tier {
+        case .low: return green
+        case .moderate: return orange
+        case .high: return Color(red: 0.95, green: 0.38, blue: 0.38)
+        }
+    }
+
+    static func category(_ category: AppCategory) -> Color {
+        switch category {
+        case .aiAssistants: return purple
+        case .devTools: return cyan
+        case .browsers: return blue
+        case .mediaComms: return pink
+        case .systemOther: return Color.white.opacity(0.55)
+        }
+    }
+
+    static let shareColors: [Color] = [purple, blue, cyan, orange, pink, green]
+}
+
+struct NotchEnergyPill: View {
+    var tier: EnergyTier
+    var label: String?
+
+    var body: some View {
+        Text(label ?? tier.title)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(NotchPalette.energy(tier))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(NotchPalette.energy(tier).opacity(0.16)))
+    }
+}
+
+struct NotchOSTipFooter: View {
+    var tip: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lightbulb.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(NotchPalette.orange.opacity(0.9))
+            Text(tip)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.62))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frostedGlassCard(radius: 10)
+    }
 }
 
 // MARK: - Today
 
 struct NotchTodayTab: View {
     @ObservedObject var model: AppModel
-    @State private var selectedSlice: String?
-
-    private struct DaySlice: Identifiable {
-        var id: String
-        var label: String
-        var hours: Double
-        var color: Color
-    }
 
     var body: some View {
         let overview = model.todayOverview
-        let slices = daySlices(overview)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(overview.weekdayDate.isEmpty ? TimeFormat.lockDate(Date()) : overview.weekdayDate)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text(overview.workloadSummary.isEmpty ? "Connect Calendar for today's workload" : overview.workloadSummary)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                workloadBadge(overview.workload)
+        let groups = model.appCategoryGroups
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                energyPulseCard
+                upcomingSessionsCard(overview)
             }
 
-            // Interactive day-breakdown donut + 24h timeline (replaces duplicate weather/battery pills).
-            HStack(alignment: .center, spacing: 12) {
+            if !groups.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(groups) { group in
+                            categoryChip(group)
+                        }
+                    }
+                }
+            }
+
+            NotchOSTipFooter(tip: model.osOptimizationTip)
+        }
+    }
+
+    private var energyPulseCard: some View {
+        let topApp = model.topCPUApps.max(by: { $0.energyImpactScore < $1.energyImpactScore })
+        let topAI = model.aiAgents.max(by: { $0.energyImpactScore < $1.energyImpactScore })
+        let topName: String?
+        let topMemory: Double?
+        if let topApp, let topAI {
+            if topApp.energyImpactScore >= topAI.energyImpactScore {
+                topName = topApp.name
+                topMemory = topApp.memoryMB
+            } else {
+                topName = topAI.name
+                topMemory = topAI.memoryMB
+            }
+        } else if let topApp {
+            topName = topApp.name
+            topMemory = topApp.memoryMB
+        } else if let topAI {
+            topName = topAI.name
+            topMemory = topAI.memoryMB
+        } else {
+            topName = nil
+            topMemory = nil
+        }
+        let tier = model.systemEnergyTier
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                NotchSectionLabel(text: "Energy & OS")
+                Spacer(minLength: 4)
+                NotchEnergyPill(tier: tier)
+            }
+            HStack(alignment: .center, spacing: 10) {
                 ZStack {
-                    Chart(slices) { slice in
-                        SectorMark(
-                            angle: .value("Hours", max(slice.hours, 0.05)),
-                            innerRadius: .ratio(0.58),
-                            angularInset: 2
-                        )
-                        .cornerRadius(5)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [slice.color, slice.color.opacity(0.55)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .opacity(selectedSlice == nil || selectedSlice == slice.id ? 1 : 0.35)
-                    }
-                    .chartLegend(.hidden)
-                    .frame(width: 108, height: 108)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            if let current = selectedSlice,
-                               let index = slices.firstIndex(where: { $0.id == current }) {
-                                selectedSlice = slices[(index + 1) % slices.count].id
-                            } else {
-                                selectedSlice = slices.first?.id
-                            }
-                        }
-                    }
-
-                    VStack(spacing: 1) {
-                        Text(selectedSlice.flatMap { id in slices.first(where: { $0.id == id })?.label } ?? overview.workload.title)
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text("\(overview.meetingCount) mtg")
-                            .font(.system(size: 9.5, design: .rounded))
+                    Circle()
+                        .stroke(Color.white.opacity(0.08), lineWidth: 5)
+                        .frame(width: 44, height: 44)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(min(1, model.cpu / 100)))
+                        .stroke(NotchPalette.energy(tier), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 44, height: 44)
+                    Text(String(format: "%.0f%%", model.cpu))
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("RAM \(String(format: "%.0f%%", model.memoryPressurePercent))")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                    if let topName, let topMemory {
+                        Text("\(topName) · \(EnergyMetrics.formatMemory(topMemory))")
+                            .font(.system(size: 10))
                             .foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(slices) { slice in
-                        HStack(spacing: 6) {
-                            Circle().fill(slice.color).frame(width: 7, height: 7)
-                            Text(slice.label)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.8))
-                            Spacer()
-                            Text(formatHours(slice.hours))
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.55))
-                        }
-                    }
-                    dayProgressTimeline(overview)
-                }
-            }
-            .padding(10)
-            .frostedGlassCard(radius: 14)
-
-            if !overview.calendarAuthorized {
-                HStack {
-                    Text("Calendar stays private until you connect it.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
-                    Spacer()
-                    NotchConnectPill(title: "Connect Calendar") {
-                        model.todayMonitor.requestCalendarAccess()
-                    }
-                }
-                .padding(10)
-                .frostedGlassCard(radius: 12)
-            } else if let next = overview.nextMeeting {
-                nextMeetingCard(next)
-            } else {
-                Text("No more meetings today")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .padding(.vertical, 4)
-            }
-
-            if !overview.meetings.filter({ !$0.isAllDay && $0.end > Date() }).isEmpty {
-                NotchSectionLabel(text: "Today's meetings")
-                VStack(spacing: 4) {
-                    ForEach(overview.meetings.filter { !$0.isAllDay && $0.end > Date() }.prefix(4)) { meeting in
-                        meetingRow(meeting)
-                    }
-                }
-            }
-
-            NotchSectionLabel(text: "Important & pending")
-            if !overview.remindersAuthorized {
-                HStack {
-                    Text("Reminders")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.white.opacity(0.7))
-                    Spacer()
-                    NotchConnectPill(title: "Connect Reminders") {
-                        model.todayMonitor.requestRemindersAccess()
-                    }
-                }
-            } else if overview.reminders.isEmpty {
-                Text("No reminders due today")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.white.opacity(0.5))
-            } else {
-                ForEach(overview.reminders.prefix(4)) { reminder in
-                    HStack(spacing: 8) {
-                        Image(systemName: "checklist")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.orange)
-                        Text(reminder.title)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white)
                             .lineLimit(1)
-                        Spacer()
-                        if let due = reminder.due {
-                            Text(TimeFormat.lockTime(due))
-                                .font(.system(size: 10.5, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.55))
-                        }
+                    } else {
+                        Text("Sampling…")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.45))
                     }
                 }
-            }
-
-            let urgent = model.activityFeed.filter(\.urgent).prefix(3)
-            if !urgent.isEmpty {
-                ForEach(Array(urgent)) { item in
-                    HStack(spacing: 8) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(tint(item.tint))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(item.detail)
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                    }
-                }
-            }
-        }
-    }
-
-    private func daySlices(_ overview: TodayOverview) -> [DaySlice] {
-        let booked = max(0.05, overview.bookedHours)
-        let focus = max(0.05, overview.focusHoursLeft)
-        let elapsed = max(0.05, Self.elapsedDayHours())
-        return [
-            DaySlice(id: "booked", label: "Booked", hours: booked, color: NotchPalette.blue),
-            DaySlice(id: "focus", label: "Focus left", hours: focus, color: NotchPalette.green),
-            DaySlice(id: "elapsed", label: "Elapsed", hours: elapsed, color: NotchPalette.purple.opacity(0.85))
-        ]
-    }
-
-    private func dayProgressTimeline(_ overview: TodayOverview) -> some View {
-        let hour = Calendar.current.component(.hour, from: Date())
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("24-hour progress")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.4))
-            Chart {
-                ForEach(0..<24, id: \.self) { h in
-                    let meetingHere = overview.meetings.contains {
-                        !$0.isAllDay && Calendar.current.component(.hour, from: $0.start) == h
-                    }
-                    BarMark(
-                        x: .value("Hour", h),
-                        y: .value("Block", meetingHere ? 1.0 : 0.22)
-                    )
-                    .foregroundStyle(meetingHere ? NotchPalette.blue : Color.white.opacity(0.12))
-                    .cornerRadius(2)
-                }
-                RuleMark(x: .value("Now", hour))
-                    .foregroundStyle(NotchPalette.orange)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5))
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 28)
-        }
-    }
-
-    private func nextMeetingCard(_ meeting: TodayMeeting) -> some View {
-        let minutes = Int(meeting.start.timeIntervalSinceNow / 60)
-        let countdown = minutes <= 0 ? "Now" : "In \(minutes)m"
-        return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Up next · \(countdown)")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.5))
-                Text(meeting.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(timeRange(meeting))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            Spacer()
-            if let url = meeting.joinURL {
-                Button {
-                    NSWorkspace.shared.open(url)
-                } label: {
-                    Text("Join")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(.white))
-                }
-                .buttonStyle(.plain)
             }
         }
         .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frostedGlassCard(radius: 12)
     }
 
-    private func meetingRow(_ meeting: TodayMeeting) -> some View {
-        HStack(spacing: 8) {
-            Text(TimeFormat.lockTime(meeting.start))
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(width: 42, alignment: .leading)
-            Text(meeting.title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1)
-            Spacer()
-            if meeting.joinURL != nil {
-                Image(systemName: "video.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.green.opacity(0.9))
+    private func upcomingSessionsCard(_ overview: TodayOverview) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                NotchSectionLabel(text: "Upcoming")
+                Spacer(minLength: 4)
+                if overview.remindersAuthorized, !overview.reminders.isEmpty {
+                    Text("\(overview.reminders.count) due")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(NotchPalette.orange)
+                }
+            }
+
+            if !overview.calendarAuthorized {
+                Text("Calendar stays private until you connect.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(2)
+                NotchConnectPill(title: "Connect Calendar") {
+                    model.todayMonitor.requestCalendarAccess()
+                }
+            } else {
+                let upcoming = overview.meetings.filter { !$0.isAllDay && $0.end > Date() }.prefix(2)
+                if upcoming.isEmpty {
+                    Text("No more meetings today")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                    if !overview.remindersAuthorized {
+                        NotchConnectPill(title: "Connect Reminders") {
+                            model.todayMonitor.requestRemindersAccess()
+                        }
+                    }
+                } else {
+                    ForEach(Array(upcoming)) { meeting in
+                        compactMeetingRow(meeting)
+                    }
+                }
             }
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frostedGlassCard(radius: 12)
     }
 
-    private func workloadBadge(_ level: WorkloadLevel) -> some View {
-        Text(level.title)
-            .font(.system(size: 10.5, weight: .bold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(workloadColor(level).opacity(0.85)))
-    }
-
-    private func timeRange(_ meeting: TodayMeeting) -> String {
-        "\(TimeFormat.lockTime(meeting.start)) – \(TimeFormat.lockTime(meeting.end))"
-    }
-
-    private func workloadColor(_ level: WorkloadLevel) -> Color {
-        switch level {
-        case .light: return .green
-        case .moderate: return .orange
-        case .heavy: return Color(red: 0.95, green: 0.35, blue: 0.35)
+    private func compactMeetingRow(_ meeting: TodayMeeting) -> some View {
+        let minutes = Int(meeting.start.timeIntervalSinceNow / 60)
+        let countdown = minutes <= 0 ? "Now" : "In \(minutes)m"
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(minutes <= 15 ? NotchPalette.orange : NotchPalette.blue)
+                .frame(width: 6, height: 6)
+            Text("\(countdown) · \(meeting.title)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 0)
         }
     }
 
-    private func formatHours(_ hours: Double) -> String {
-        let totalMinutes = Int((hours * 60).rounded())
-        let h = totalMinutes / 60
-        let m = totalMinutes % 60
-        if h == 0 { return "\(m)m" }
-        if m == 0 { return "\(h)h" }
-        return "\(h)h \(m)m"
-    }
-
-    private static func elapsedDayHours(now: Date = Date()) -> Double {
-        let start = Calendar.current.startOfDay(for: now)
-        return max(0, now.timeIntervalSince(start) / 3600)
-    }
-
-    private func tint(_ name: String) -> Color {
-        switch name {
-        case "pink": return NotchPalette.pink
-        case "orange": return .orange
-        case "blue": return NotchPalette.blue
-        case "purple": return NotchPalette.purple
-        case "green": return .green
-        case "red": return Color(red: 0.95, green: 0.35, blue: 0.35)
-        default: return .white.opacity(0.8)
+    private func categoryChip(_ group: AppCategoryGroup) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(NotchPalette.category(group.category))
+                .frame(width: 6, height: 6)
+            Text("\(group.category.shortTitle) · \(group.appCount) · \(group.memoryLabel)")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(Color.white.opacity(0.08)))
+        .overlay(Capsule().strokeBorder(NotchPalette.category(group.category).opacity(0.28), lineWidth: 0.8))
     }
 }
 
@@ -402,73 +301,70 @@ struct NotchActivityTab: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let groups = model.appCategoryGroups
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 NotchSectionLabel(text: "Live CPU")
                 Spacer()
                 Text(String(format: "%.0f%% · Mem %.0f%%", model.cpu, model.memoryPressurePercent))
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.7))
-                if model.cpuSpike {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.orange).frame(width: 6, height: 6)
-                        Text("Spike")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.orange)
+                NotchEnergyPill(tier: model.systemEnergyTier)
+            }
+
+            HStack(alignment: .center, spacing: 8) {
+                cpuSparkline
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 92)
+                    .padding(8)
+                    .frostedGlassCard(radius: 12)
+
+                Chart(shareSlices) { slice in
+                    SectorMark(
+                        angle: .value("Share", max(slice.value, 0.05)),
+                        innerRadius: .ratio(0.55),
+                        angularInset: 1.5
+                    )
+                    .cornerRadius(3)
+                    .foregroundStyle(slice.color)
+                    .opacity(selectedApp == nil || selectedApp == slice.id ? 1 : 0.35)
+                }
+                .chartLegend(.hidden)
+                .frame(width: 92, height: 92)
+                .padding(8)
+                .frostedGlassCard(radius: 12)
+                .onTapGesture {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        let slices = shareSlices
+                        if let current = selectedApp,
+                           let index = slices.firstIndex(where: { $0.id == current }) {
+                            selectedApp = slices[(index + 1) % slices.count].id
+                        } else {
+                            selectedApp = slices.first?.id
+                        }
                     }
                 }
             }
+            .frame(height: 108)
 
-            cpuSparkline
-                .frame(height: 72)
-                .padding(8)
-                .frostedGlassCard(radius: 12)
-
-            if !model.topCPUApps.isEmpty {
-                HStack(alignment: .center, spacing: 10) {
-                    Chart(shareSlices) { slice in
-                        SectorMark(
-                            angle: .value("Share", max(slice.value, 0.1)),
-                            innerRadius: .ratio(0.55),
-                            angularInset: 2
-                        )
-                        .cornerRadius(4)
-                        .foregroundStyle(slice.color)
-                        .opacity(selectedApp == nil || selectedApp == slice.id ? 1 : 0.35)
-                    }
-                    .chartLegend(.hidden)
-                    .frame(width: 88, height: 88)
-                    .onTapGesture {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            let slices = shareSlices
-                            if let current = selectedApp,
-                               let index = slices.firstIndex(where: { $0.id == current }) {
-                                selectedApp = slices[(index + 1) % slices.count].id
-                            } else {
-                                selectedApp = slices.first?.id
+            if !groups.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(groups.prefix(5)) { group in
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(NotchPalette.category(group.category))
+                                    .frame(width: 6, height: 6)
+                                Text("\(group.category.shortTitle) · \(String(format: "%.0f%%", group.cpuPercent)) · \(group.memoryLabel)")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.82))
                             }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        NotchSectionLabel(text: "Top apps")
-                        ForEach(model.topCPUApps.prefix(4)) { app in
-                            HStack(spacing: 6) {
-                                NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 14)
-                                Text(app.name)
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .lineLimit(1)
-                                Spacer()
-                                Text(String(format: "%.0f%%", app.cpuPercent))
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.55))
-                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.white.opacity(0.08)))
                         }
                     }
                 }
-                .padding(8)
-                .frostedGlassCard(radius: 12)
             }
 
             if model.topCPUApps.isEmpty {
@@ -476,51 +372,35 @@ struct NotchActivityTab: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             } else {
-                ForEach(model.topCPUApps.prefix(6)) { app in
-                    cpuRow(app)
-                }
-            }
-
-            NotchSectionLabel(text: "Live activity & pending")
-            if model.activityFeed.isEmpty {
-                Text("Quiet — nothing urgent right now")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
-            } else {
-                ForEach(model.activityFeed.prefix(5)) { item in
-                    HStack(spacing: 8) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(item.urgent ? Color.orange : .white.opacity(0.7))
-                            .frame(width: 16)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(item.detail)
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        if item.urgent {
-                            Circle().fill(Color.orange).frame(width: 6, height: 6)
-                        }
+                VStack(spacing: 3) {
+                    ForEach(model.topCPUApps.prefix(6)) { app in
+                        compactCPURow(app)
                     }
                 }
             }
+
+            NotchOSTipFooter(tip: model.osOptimizationTip)
         }
     }
 
     private var shareSlices: [ShareSlice] {
-        let colors: [Color] = [NotchPalette.blue, NotchPalette.green, NotchPalette.orange, NotchPalette.purple, NotchPalette.pink, NotchPalette.cyan]
+        let groups = model.appCategoryGroups
+        if !groups.isEmpty {
+            return groups.prefix(5).enumerated().map { index, group in
+                ShareSlice(
+                    id: group.category.rawValue,
+                    name: group.category.shortTitle,
+                    value: max(group.energyImpactScore, 0.05),
+                    color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
+                )
+            }
+        }
         return model.topCPUApps.prefix(5).enumerated().map { index, app in
             ShareSlice(
                 id: "\(app.id)",
                 name: app.name,
-                value: max(app.cpuPercent, app.memoryMB / 50),
-                color: colors[index % colors.count]
+                value: max(app.energyImpactScore, 0.05),
+                color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
             )
         }
     }
@@ -547,7 +427,7 @@ struct NotchActivityTab: View {
                 )
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(NotchPalette.blue)
-                .lineStyle(StrokeStyle(lineWidth: 1.8))
+                .lineStyle(StrokeStyle(lineWidth: 1.6))
             }
             if let last = history.last {
                 PointMark(
@@ -555,7 +435,7 @@ struct NotchActivityTab: View {
                     y: .value("CPU", last.cpuPercent)
                 )
                 .foregroundStyle(.white)
-                .symbolSize(36)
+                .symbolSize(28)
             }
         }
         .chartXAxis(.hidden)
@@ -565,7 +445,7 @@ struct NotchActivityTab: View {
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
                         Text("\(Int(number))")
-                            .font(.system(size: 8))
+                            .font(.system(size: 7.5))
                             .foregroundStyle(.white.opacity(0.35))
                     }
                 }
@@ -574,60 +454,39 @@ struct NotchActivityTab: View {
         .chartYScale(domain: 0...100)
     }
 
-    private func cpuRow(_ app: TopCPUApp) -> some View {
-        HStack(spacing: 8) {
-            NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 18)
-            VStack(alignment: .leading, spacing: 2) {
+    private func compactCPURow(_ app: TopCPUApp) -> some View {
+        Button {
+            AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.id)
+        } label: {
+            HStack(spacing: 8) {
+                NotchAppIcon(bundleIdentifier: app.bundleIdentifier, pid: app.id, name: app.name, size: 16)
                 Text(app.name)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.08))
-                        Capsule()
-                            .fill(app.spike ? Color.orange : Color.white.opacity(0.45))
-                            .frame(width: proxy.size.width * CGFloat(min(1, app.cpuPercent / 100)))
-                    }
-                }
-                .frame(height: 4)
-            }
-            VStack(alignment: .trailing, spacing: 1) {
+                Spacer(minLength: 4)
                 Text(String(format: "%.0f%%", app.cpuPercent))
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(app.spike ? Color.orange : .white.opacity(0.85))
-                Text(String(format: "%.0f MB", app.memoryMB))
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(app.spike ? NotchPalette.orange : .white.opacity(0.7))
+                    .frame(width: 34, alignment: .trailing)
+                Text(EnergyMetrics.formatMemory(app.memoryMB))
+                    .font(.system(size: 10, design: .rounded))
                     .foregroundStyle(.white.opacity(0.45))
+                    .frame(width: 52, alignment: .trailing)
+                NotchEnergyPill(
+                    tier: app.energyTier,
+                    label: app.cpuPercent > 1 ? String(format: "%.0f%%", app.cpuPercent) : app.energyTier.title
+                )
             }
-            .frame(width: 48, alignment: .trailing)
-
-            Button {
-                AppIconLookup.activate(bundleIdentifier: app.bundleIdentifier, pid: app.id)
-            } label: {
-                Text("Switch")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(.white.opacity(0.12)))
-            }
-            .buttonStyle(.plain)
-            .help("Switch to App")
-
-            Button {
-                AppIconLookup.quit(bundleIdentifier: app.bundleIdentifier, pid: app.id)
-            } label: {
-                Text("Quit")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(.white.opacity(0.08)))
-            }
-            .buttonStyle(.plain)
-            .help("Quit")
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(0.04))
+        )
     }
 }
 
@@ -635,135 +494,163 @@ struct NotchActivityTab: View {
 
 struct NotchAITab: View {
     @ObservedObject var model: AppModel
+    @State private var hoveredAgentID: String?
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                NotchSectionLabel(text: "AI & coding assistants")
-                Spacer()
-                if !model.activeAIAgents.isEmpty {
-                    Text("\(model.activeAIAgents.count) live")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(NotchPalette.purple)
-                }
-            }
-
-            AIOrbitalVisual(
-                active: !model.activeAIAgents.isEmpty,
-                intensity: max(0.15, model.activeAIAgents.map(\.cpuPercent).reduce(0, +) / 40)
-            )
-            .frame(height: 96)
-            .frostedGlassCard(radius: 14)
-
-            if !model.aiAgents.isEmpty {
-                Chart(model.aiAgents.prefix(6)) { agent in
-                    BarMark(
-                        x: .value("CPU", max(agent.cpuPercent, 0.5)),
-                        y: .value("Agent", agent.name)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [NotchPalette.purple, NotchPalette.blue],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .cornerRadius(4)
-                }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                        AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
-                        AxisValueLabel().foregroundStyle(Color.white.opacity(0.4))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel().foregroundStyle(Color.white.opacity(0.7))
-                    }
-                }
-                .frame(height: CGFloat(min(6, max(1, model.aiAgents.count)) * 26 + 8))
-                .padding(8)
-                .frostedGlassCard(radius: 12)
-            }
-
-            if model.aiAgents.isEmpty {
-                Text("No AI tools detected yet. Open Cursor, Claude, Codex, Grok, ChatGPT, or Ollama to see live status.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(model.aiAgents.prefix(6)) { agent in
-                    agentRow(agent)
-                }
-            }
-        }
+    private struct ShareSegment: Identifiable {
+        var id: String
+        var name: String
+        var weight: Double
+        var color: Color
     }
 
-    private func agentRow(_ agent: AIAgentStatus) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            ZStack(alignment: .topTrailing) {
-                NotchAppIcon(bundleIdentifier: agent.bundleIdentifier, name: agent.name, size: 22)
-                if agent.working {
-                    Circle()
-                        .fill(agent.state == "Thinking" ? Color.orange : Color.green)
-                        .frame(width: 7, height: 7)
-                        .offset(x: 2, y: -2)
+    var body: some View {
+        let agents = model.aiAgents
+        let liveCount = agents.count
+        let totalRAM = agents.reduce(0.0) { $0 + $1.memoryMB }
+        let totalCPU = agents.reduce(0.0) { $0 + $1.cpuPercent }
+        let combinedTier = EnergyTier.from(score: EnergyMetrics.impactScore(cpuPercent: totalCPU, memoryMB: totalRAM))
+        let segments = shareSegments(agents)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
+                HStack(spacing: 8) {
+                    AIOrbitalVisual(
+                        active: !agents.isEmpty,
+                        intensity: max(0.12, agents.map(\.cpuPercent).reduce(0, +) / 50)
+                    )
+                    .frame(width: 48, height: 48)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(agents.isEmpty ? "No AI Live" : "\(liveCount) AI Live")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(.white)
+                        Text(agents.isEmpty ? "Waiting for assistants" : "\(EnergyMetrics.formatMemory(totalRAM)) RAM")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.white.opacity(0.55))
+                        NotchEnergyPill(tier: combinedTier)
+                    }
                 }
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(agent.name)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text(agent.state)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(agent.working ? NotchPalette.purple : .white.opacity(0.45))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(.white.opacity(0.08)))
-                    Spacer()
-                }
-                if !agent.activity.isEmpty {
-                    Text(agent.activity)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.62))
-                        .lineLimit(2)
-                }
-                if !agent.ollamaModels.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach(agent.ollamaModels) { modelInfo in
-                                Text("\(modelInfo.name) · \(modelInfo.sizeLabel)")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(NotchPalette.cyan.opacity(0.22)))
+
+                Spacer(minLength: 6)
+
+                if !segments.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        GeometryReader { proxy in
+                            let total = max(segments.map(\.weight).reduce(0, +), 0.01)
+                            HStack(spacing: 2) {
+                                ForEach(segments) { segment in
+                                    Capsule()
+                                        .fill(segment.color)
+                                        .frame(width: max(4, proxy.size.width * CGFloat(segment.weight / total)))
+                                }
+                            }
+                        }
+                        .frame(height: 10)
+
+                        HStack(spacing: 8) {
+                            ForEach(segments.prefix(3)) { segment in
+                                HStack(spacing: 4) {
+                                    Circle().fill(segment.color).frame(width: 5, height: 5)
+                                    Text(segment.name)
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.65))
+                                        .lineLimit(1)
+                                }
                             }
                         }
                     }
+                    .frame(maxWidth: 210)
                 }
-                Text(agent.tokenSummary)
-                    .font(.system(size: 10.5, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .lineLimit(1)
-                Text(String(format: "%.0f%% CPU · %.0f MB", agent.cpuPercent, agent.memoryMB))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.4))
             }
-            Button {
-                AppIconLookup.activate(bundleIdentifier: agent.bundleIdentifier, pid: nil)
-            } label: {
-                Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(width: 26, height: 26)
-                    .background(Circle().fill(.white.opacity(0.1)))
+            .padding(10)
+            .frame(minHeight: 74)
+            .frostedGlassCard(radius: 12)
+
+            if agents.isEmpty {
+                Text("No AI tools detected yet. Open Cursor, Claude, Codex, Grok, ChatGPT, or Ollama to see live energy.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
+                    spacing: 6
+                ) {
+                    ForEach(agents.prefix(8)) { agent in
+                        agentTile(agent)
+                    }
+                }
             }
-            .buttonStyle(.plain)
+
+            NotchOSTipFooter(tip: model.aiOptimizationTip)
         }
-        .padding(8)
-        .frostedGlassCard(radius: 12)
+    }
+
+    private func shareSegments(_ agents: [AIAgentStatus]) -> [ShareSegment] {
+        agents
+            .sorted { $0.energyImpactScore > $1.energyImpactScore }
+            .prefix(5)
+            .enumerated()
+            .map { index, agent in
+                ShareSegment(
+                    id: agent.id,
+                    name: agent.name,
+                    weight: max(agent.energyImpactScore, agent.memoryMB / 250.0, 0.08),
+                    color: NotchPalette.shareColors[index % NotchPalette.shareColors.count]
+                )
+            }
+    }
+
+    private func agentTile(_ agent: AIAgentStatus) -> some View {
+        let hovering = hoveredAgentID == agent.id
+        return Button {
+            AppIconLookup.activate(bundleIdentifier: agent.bundleIdentifier, pid: nil)
+        } label: {
+            HStack(spacing: 7) {
+                ZStack(alignment: .topTrailing) {
+                    NotchAppIcon(bundleIdentifier: agent.bundleIdentifier, name: agent.name, size: 20)
+                    if agent.working {
+                        Circle()
+                            .fill(agent.state == "Thinking" ? NotchPalette.orange : NotchPalette.green)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 1, y: -1)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(agent.name)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        NotchEnergyPill(tier: agent.energyTier, label: agent.energyPillLabel)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.forward")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.white.opacity(hovering ? 0.75 : 0.28))
+                    }
+                    Text(agent.resourceSubtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(hovering ? 0.1 : 0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8)
+        )
+        .onHover { hovering in
+            hoveredAgentID = hovering ? agent.id : (hoveredAgentID == agent.id ? nil : hoveredAgentID)
+        }
     }
 }
 
@@ -774,29 +661,31 @@ struct AIOrbitalVisual: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let speed = active ? (0.6 + intensity * 1.4) : 0.18
+            let speed = active ? (0.55 + intensity * 1.2) : 0.16
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let scale = min(size.width, size.height) / 48
                 for ring in 0..<3 {
-                    let radius = 18 + CGFloat(ring) * 14
+                    let radius = (9 + CGFloat(ring) * 6) * scale
                     var path = Path()
                     path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
                     context.stroke(
                         path,
                         with: .color(NotchPalette.purple.opacity(0.18 + Double(ring) * 0.08)),
-                        lineWidth: 1.2
+                        lineWidth: 1
                     )
                     let angle = t * speed * (ring % 2 == 0 ? 1 : -1) + Double(ring)
                     let x = center.x + cos(angle) * radius
                     let y = center.y + sin(angle) * radius * 0.55
-                    let glow = Path(ellipseIn: CGRect(x: x - 3.5, y: y - 3.5, width: 7, height: 7))
+                    let glow = Path(ellipseIn: CGRect(x: x - 2.4, y: y - 2.4, width: 4.8, height: 4.8))
                     context.fill(glow, with: .color(NotchPalette.cyan.opacity(0.85)))
                 }
-                let core = Path(ellipseIn: CGRect(x: center.x - 8, y: center.y - 8, width: 16, height: 16))
+                let coreRadius: CGFloat = 6.5 * scale
+                let core = Path(ellipseIn: CGRect(x: center.x - coreRadius, y: center.y - coreRadius, width: coreRadius * 2, height: coreRadius * 2))
                 context.fill(core, with: .color(NotchPalette.purple.opacity(active ? 0.55 : 0.25)))
             }
-            .rotation3DEffect(.degrees(sin(t * speed) * 12), axis: (x: 1, y: 0.2, z: 0), perspective: 0.45)
-            .rotation3DEffect(.degrees(t * speed * 8), axis: (x: 0.1, y: 1, z: 0), perspective: 0.45)
+            .rotation3DEffect(.degrees(sin(t * speed) * 10), axis: (x: 1, y: 0.2, z: 0), perspective: 0.45)
+            .rotation3DEffect(.degrees(t * speed * 7), axis: (x: 0.1, y: 1, z: 0), perspective: 0.45)
         }
     }
 }
