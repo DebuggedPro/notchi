@@ -1,56 +1,66 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import { MascotProvider } from "@/lib/mascotContext";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Notchi - Turn Your MacBook Notch Into a Live Dashboard",
+  metadataBase: new URL("https://notchi.app"),
+  title: "Notchi – Your MacBook notch, finally alive",
   description:
-    "Notchi transforms the MacBook notch into a live dashboard with corner gestures and iPhone file transfer. 100% free and open source.",
+    "Transform your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures. Free and open source.",
   keywords: [
     "macOS",
     "MacBook",
     "notch",
     "dashboard",
+    "menu bar",
     "corner gestures",
-    "file transfer",
-    "open source",
+    "media controls",
   ],
-  authors: [{ name: "Debugged Pro" }],
   openGraph: {
-    title: "Notchi - Turn Your MacBook Notch Into a Live Dashboard",
+    title: "Notchi – Your MacBook notch, finally alive",
     description:
-      "Transform your MacBook notch into a live dashboard with media controls, corner gestures, and iPhone file transfer.",
+      "Transform your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures.",
     type: "website",
+    images: ["/og-image.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Notchi - MacBook Notch Dashboard",
+    title: "Notchi – Your MacBook notch, finally alive",
     description:
-      "Transform your MacBook notch into a live dashboard. 100% free and open source.",
+      "Transform your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures.",
+    images: ["/og-image.png"],
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "32x32" },
+    ],
+    apple: "/apple-touch-icon.png",
   },
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={inter.variable}>
       <body className="antialiased">
-        <MascotProvider>{children}</MascotProvider>
+        <MascotProvider>
+          <Header />
+          <main>{children}</main>
+          <Footer />
+        </MascotProvider>
       </body>
     </html>
   );

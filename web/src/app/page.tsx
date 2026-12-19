@@ -1,27 +1,604 @@
 "use client";
 
-import { Header } from "@/components/Header";
-import { Hero } from "@/components/Hero";
-import { WordRevealSection } from "@/components/WordRevealSection";
-import { Features } from "@/components/Features";
-import { Download } from "@/components/Download";
-import { Waitlist } from "@/components/Waitlist";
-import { FAQ } from "@/components/FAQ";
-import { Footer } from "@/components/Footer";
-import { Dock } from "@/components/Dock";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { CloudLeft, CloudRight } from "@/components/Clouds";
+import NotchDemo from "@/components/NotchDemo";
+import CornerGesturesDemo from "@/components/CornerGesturesDemo";
+import PortalDemo from "@/components/PortalDemo";
+import FAQ from "@/components/FAQ";
+import { FloatingMascot, BadgeMascot } from "@/components/Mascot";
+
+const appIcons = [
+  { name: "Finder", emoji: "📁" },
+  { name: "Safari", emoji: "🧭" },
+  { name: "Spotify", emoji: "🎵" },
+  { name: "Apple Music", emoji: "🎧" },
+  { name: "Cursor", emoji: "⌨️" },
+  { name: "Slack", emoji: "💬" },
+  { name: "Chrome", emoji: "🌐" },
+  { name: "Discord", emoji: "🎮" },
+];
+
+function AppleIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} width="14" height="17" viewBox="0 0 14 17" fill="currentColor">
+      <path d="M13.5 12.566c-.324.75-.714 1.44-1.172 2.072-.625.864-1.136 1.462-1.53 1.794-.612.546-1.268.826-1.97.842-.504 0-1.112-.143-1.82-.432-.71-.288-1.362-.431-1.958-.431-.625 0-1.295.143-2.012.431-.718.29-1.296.44-1.737.455-.673.028-1.344-.26-2.013-.866-.427-.363-.96-.986-1.6-1.869-.686-.943-1.25-2.036-1.692-3.282C.666 9.887.5 8.57.5 7.293c0-1.47.318-2.738.953-3.8.5-.853 1.165-1.526 1.998-2.02.833-.494 1.733-.746 2.702-.762.535 0 1.236.166 2.108.49.869.327 1.427.493 1.67.493.182 0 .8-.194 1.848-.58.99-.358 1.826-.507 2.513-.448 1.857.15 3.252.882 4.18 2.2-1.66 1.007-2.482 2.416-2.466 4.223.015 1.407.525 2.579 1.527 3.51.455.432.962.766 1.527 1.002-.122.356-.252.697-.39 1.024zM10.372.166c0 1.103-.403 2.133-1.206 3.085-.969 1.132-2.14 1.786-3.412 1.683a3.432 3.432 0 01-.026-.418c0-1.059.461-2.192 1.28-3.118.408-.47.928-.86 1.56-1.17.63-.307 1.226-.476 1.788-.507.016.148.016.297.016.445z" />
+    </svg>
+  );
+}
 
 export default function Home() {
+  const heroRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroY = useTransform(scrollYProgress, [0, 1], [0, 100]);
+
   return (
-    <main className="min-h-screen">
-      <Header />
-      <Hero />
-      <WordRevealSection />
-      <Features />
-      <Download />
-      <Waitlist />
-      <FAQ />
-      <Footer />
-      <Dock />
-    </main>
+    <div className="relative">
+      {/* ============================================
+          HERO SECTION - Sky to Peach Gradient
+          ============================================ */}
+      <section ref={heroRef} className="relative isolate overflow-hidden pt-[72px] bg-hero-gradient min-h-screen">
+        {/* Decorative clouds */}
+        <CloudLeft />
+        <CloudRight />
+
+        <div className="section-container relative z-10 pt-16 pb-24">
+          <motion.div
+            className="text-center max-w-4xl mx-auto"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            style={{ y: heroY }}
+          >
+            {/* Badge with Mascot */}
+            <motion.div
+              className="badge-frosted mb-8 inline-flex items-center gap-2"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <BadgeMascot />
+              <span>v0.1.1 now available</span>
+            </motion.div>
+
+            {/* Hero headline */}
+            <h1 className="text-hero mb-6">
+              Your notch,<br />
+              finally alive.
+            </h1>
+
+            {/* Subheadline */}
+            <p className="text-body text-lg md:text-xl max-w-2xl mx-auto mb-10">
+              Notchi transforms your MacBook notch into a live dashboard with media controls, timers, battery status, and powerful corner gestures.
+            </p>
+
+            {/* CTA Buttons */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link href="#download" className="btn-blue">
+                <AppleIcon className="w-4 h-5" />
+                Download for Mac
+              </Link>
+              <a
+                href="https://github.com/DebuggedPro/notchi"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-white"
+              >
+                View on GitHub
+              </a>
+            </div>
+
+            {/* System requirements */}
+            <p className="text-sm text-[#86868B] mt-6">
+              Free and open source. macOS 14 Sonoma or later.
+            </p>
+          </motion.div>
+
+          {/* Interactive Notch Demo with Floating Mascot */}
+          <div className="relative mt-16 max-w-4xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.3 }}
+            >
+              <NotchDemo />
+            </motion.div>
+            
+            {/* Floating Mascot beside the demo */}
+            <FloatingMascot className="right-0 md:-right-16 lg:-right-24 top-1/4" />
+          </div>
+
+          {/* Floating Dock Pill with Mascot */}
+          <motion.div
+            className="mt-12 flex justify-center"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+          >
+            <div className="dock-pill">
+              {/* Mascot in dock */}
+              <div className="dock-icon bg-gradient-to-br from-blue-100 to-purple-100 p-1">
+                <Image
+                  src="/brand/mascot/notchi-wave-160.webp"
+                  alt="Notchi"
+                  width={32}
+                  height={32}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              {appIcons.slice(0, 5).map((app) => (
+                <div key={app.name} className="dock-icon bg-gray-100" title={app.name}>
+                  {app.emoji}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ============================================
+          APP MARQUEE - "Works with every app"
+          ============================================ */}
+      <section className="pt-4 pb-20 bg-white">
+        <div className="section-container">
+          <div className="flex flex-col md:flex-row items-center gap-8">
+            <p className="text-sm text-[#86868B] whitespace-nowrap">
+              Works with every app on<br className="md:hidden" /> your Mac.
+            </p>
+            <div className="flex items-center gap-6 overflow-x-auto pb-2 app-strip">
+              {appIcons.map((app) => (
+                <div key={app.name} className="app-strip-item">
+                  <span className="text-xl">{app.emoji}</span>
+                  <span>{app.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          COBALT BLUE SHOWCASE SECTION
+          ============================================ */}
+      <section className="relative isolate overflow-hidden rounded-b-[40px] max-md:rounded-b-[28px] bg-cobalt-gradient py-24">
+        <div className="section-container relative z-10">
+          <motion.div
+            className="text-center mb-12"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <h2 className="text-section-title text-white mb-4">
+              The real Notchi
+            </h2>
+            <p className="text-white/80 text-lg max-w-xl mx-auto">
+              Your notch becomes a hub for everything you need. Hover to expand, click outside to collapse.
+            </p>
+          </motion.div>
+
+          {/* Real Notch Screenshots */}
+          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            <motion.div
+              className="text-center"
+              initial={{ opacity: 0, x: -30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <div className="bg-black/20 rounded-2xl p-6 backdrop-blur-sm">
+                <Image
+                  src="/screenshots/notchi-notch-collapsed.png"
+                  alt="Notchi collapsed"
+                  width={500}
+                  height={80}
+                  className="w-full h-auto rounded-xl"
+                />
+              </div>
+              <p className="text-white/70 text-sm mt-4">Collapsed — shows current app & battery</p>
+            </motion.div>
+
+            <motion.div
+              className="text-center"
+              initial={{ opacity: 0, x: 30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <div className="bg-black/20 rounded-2xl p-6 backdrop-blur-sm">
+                <Image
+                  src="/screenshots/notchi-notch-expanded.png"
+                  alt="Notchi expanded"
+                  width={500}
+                  height={200}
+                  className="w-full h-auto rounded-xl"
+                />
+              </div>
+              <p className="text-white/70 text-sm mt-4">Expanded — full dashboard with all widgets</p>
+            </motion.div>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-16 max-w-4xl mx-auto">
+            {[
+              { value: "5+", label: "widgets in one place" },
+              { value: "4", label: "customizable corners" },
+              { value: "0", label: "cloud uploads" },
+              { value: "∞", label: "possibilities" },
+            ].map((stat, i) => (
+              <motion.div
+                key={stat.label}
+                className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 text-center"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+              >
+                <div className="text-4xl font-bold text-white mb-2">{stat.value}</div>
+                <div className="text-white/70 text-sm">{stat.label}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          INSIDE NOTCHI - Section Header
+          ============================================ */}
+      <section className="scroll-mt-24 pt-24 bg-white">
+        <div className="section-container">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">Inside Notchi</p>
+            <h2 className="text-section-title mb-4">
+              Control, monitor,<br />follow through.
+            </h2>
+            <p className="text-body">
+              Media controls, timers, battery, weather, and more. All by hover.
+            </p>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ============================================
+          HORIZONTAL SCROLLABLE FEATURE CARDS
+          ============================================ */}
+      <section className="py-16 bg-white overflow-hidden">
+        <div className="px-6 md:px-10 lg:px-[72px]">
+          <div className="flex gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none' }}>
+            {/* Card 01: Corner Gestures */}
+            <FeatureCard
+              number="01"
+              title="Corner Gestures"
+              description="Close tabs, windows, and apps with a simple gesture. Move to any corner and swipe."
+              badge="Live"
+            >
+              <CornerGesturesDemo />
+            </FeatureCard>
+
+            {/* Card 02: Media Controls */}
+            <FeatureCard
+              number="02"
+              title="Now Playing"
+              description="Full media controls from Apple Music and Spotify. Artwork, scrubber, and lyrics."
+              badge="New"
+            >
+              <div className="feature-card-inner p-6">
+                <Image
+                  src="/screenshots/notchi-settings-media.png"
+                  alt="Media settings"
+                  width={400}
+                  height={300}
+                  className="w-full h-auto rounded-lg"
+                />
+              </div>
+            </FeatureCard>
+
+            {/* Card 03: Notchi Portal */}
+            <FeatureCard
+              number="03"
+              title="Notchi Portal"
+              description="Transfer photos, videos, and files from iPhone to Mac. Local network, no cloud."
+              badge="New"
+            >
+              <PortalDemo />
+            </FeatureCard>
+
+            {/* Card 04: Settings */}
+            <FeatureCard
+              number="04"
+              title="Fully Customizable"
+              description="Configure every gesture, choose your appearance, and set up per-app equalizer curves."
+            >
+              <div className="feature-card-inner p-6">
+                <Image
+                  src="/screenshots/notchi-settings-gestures.png"
+                  alt="Gestures settings"
+                  width={400}
+                  height={300}
+                  className="w-full h-auto rounded-lg"
+                />
+              </div>
+            </FeatureCard>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          BENTO GRID - More Features
+          ============================================ */}
+      <section className="py-24 bg-white">
+        <div className="section-container">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-16"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">New in v0.1.1</p>
+            <h2 className="text-section-title mb-4">
+              More than a notch.
+            </h2>
+            <p className="text-body">
+              Timers, battery, weather, equalizer, and lock screen. All built in.
+            </p>
+          </motion.div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              { icon: "⏱️", title: "Quick Timers", desc: "+1m, +5m, +15m buttons. Ring and pulse when done." },
+              { icon: "🔋", title: "Battery Status", desc: "Live percentage, charging indicator, Low Power Mode." },
+              { icon: "🌤️", title: "Weather", desc: "Current conditions from Open-Meteo. No API key needed." },
+              { icon: "🎧", title: "AirPods Status", desc: "Name, battery, and listening mode Shortcut." },
+              { icon: "🎚️", title: "5-Band Equalizer", desc: "Per-app EQ curves saved automatically." },
+              { icon: "🔒", title: "Lock Screen", desc: "Glass overlay with Touch ID, password, or Face ID." },
+              { icon: "🤖", title: "Coding Assistants", desc: "Claude Code and Codex activity and token counts." },
+              { icon: "🎯", title: "Focus Status", desc: "See and toggle Focus from the notch." },
+              { icon: "🎨", title: "Appearances", desc: "Liquid Glass, Light, and Dark themes." },
+            ].map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                className="bg-[#F8F8FA] rounded-2xl p-6"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.05 }}
+              >
+                <span className="text-3xl mb-4 block">{feature.icon}</span>
+                <h4 className="text-[#1D1D1F] font-semibold text-lg mb-2">{feature.title}</h4>
+                <p className="text-[#6E6E73] text-sm">{feature.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          WELCOME / SETUP SECTION
+          ============================================ */}
+      <section className="py-24 bg-[#F8F8FA]">
+        <div className="section-container">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            <motion.div
+              initial={{ opacity: 0, x: -30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <p className="text-sm text-[#86868B] mb-4">Getting started</p>
+              <h2 className="text-section-title mb-6">
+                Easy setup.<br />A habit by Friday.
+              </h2>
+              <p className="text-body mb-8">
+                Download, grant Accessibility permission, and you&apos;re ready. The welcome screen guides you through everything.
+              </p>
+              <div className="space-y-4">
+                {[
+                  "Download and open Notchi.app",
+                  "Grant Accessibility for corner gestures",
+                  "Pair your iPhone with QR code (optional)",
+                  "Customize appearance and gestures",
+                ].map((step, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-[#3B82F6] text-white text-sm font-medium flex items-center justify-center">
+                      {i + 1}
+                    </div>
+                    <span className="text-[#1D1D1F]">{step}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, x: 30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+            >
+              <div className="bg-white rounded-3xl shadow-xl overflow-hidden max-w-sm mx-auto">
+                <Image
+                  src="/screenshots/notchi-welcome.png"
+                  alt="Notchi welcome screen"
+                  width={400}
+                  height={500}
+                  className="w-full h-auto"
+                />
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          FAQ SECTION
+          ============================================ */}
+      <section className="scroll-mt-24 py-28 max-md:py-20 bg-white">
+        <div className="section-container">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-16"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">FAQ</p>
+            <h2 className="text-section-title mb-4">
+              Questions, answered.
+            </h2>
+            <p className="text-body">
+              Can&apos;t find what you&apos;re looking for? Open an issue on GitHub.
+            </p>
+          </motion.div>
+
+          <div className="max-w-3xl mx-auto">
+            <FAQ />
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          DOWNLOAD SECTION
+          ============================================ */}
+      <section id="download" className="relative isolate scroll-mt-24 overflow-hidden py-28 bg-hero-gradient-short">
+        <CloudLeft />
+        <CloudRight />
+
+        <div className="section-container relative z-10">
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-12"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <p className="text-sm text-[#86868B] mb-4">Download</p>
+            <h2 className="text-section-title mb-4">
+              Get Notchi.<br />Your notch, finally alive.
+            </h2>
+            <p className="text-body mb-8">
+              Install it, grant Accessibility, hover on the notch and explore.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <a
+                href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip"
+                className="btn-blue"
+              >
+                <AppleIcon className="w-4 h-5" />
+                Download for Mac
+              </a>
+              <a
+                href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-Portal-iOS.ipa"
+                className="btn-white"
+              >
+                Get iPhone app
+              </a>
+            </div>
+
+            <p className="text-sm text-[#86868B] mt-6">
+              Free and open source. macOS 14+. iPhone app requires Xcode or Apple Configurator.
+            </p>
+          </motion.div>
+
+          {/* Feature highlights with Mascot */}
+          <div className="relative max-w-3xl mx-auto mt-16">
+            {/* Mascot floating near download */}
+            <motion.div
+              className="absolute -right-4 md:-right-20 -top-20 z-20"
+              initial={{ opacity: 0, scale: 0.8 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.3 }}
+            >
+              <motion.div
+                animate={{
+                  y: [0, -10, 0],
+                  rotate: [0, 5, -5, 0],
+                }}
+                transition={{
+                  duration: 4,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+              >
+                <Image
+                  src="/brand/mascot/notchi-wave-320.webp"
+                  alt="Notchi mascot"
+                  width={80}
+                  height={80}
+                  className="drop-shadow-xl"
+                />
+              </motion.div>
+            </motion.div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                { icon: "🎵", text: "Media controls with lyrics" },
+                { icon: "🔲", text: "Corner gestures to close" },
+                { icon: "📱", text: "iPhone file transfer" },
+              ].map((item) => (
+                <motion.div
+                  key={item.text}
+                  className="bg-white/80 backdrop-blur-sm rounded-2xl p-5 text-center"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                >
+                  <span className="text-2xl mb-2 block">{item.icon}</span>
+                  <span className="text-sm text-[#1D1D1F]">{item.text}</span>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ============================================
+   FEATURE CARD COMPONENT
+   ============================================ */
+function FeatureCard({
+  number,
+  title,
+  description,
+  badge,
+  children,
+}: {
+  number: string;
+  title: string;
+  description: string;
+  badge?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.div
+      className="flex-shrink-0 w-[340px] md:w-[400px] snap-start"
+      initial={{ opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-50px" }}
+    >
+      <div className="feature-card h-[420px] relative">
+        {badge && (
+          <div className={`absolute top-6 left-6 ${badge === "Live" ? "badge-live" : "badge-new"}`}>
+            {badge}
+          </div>
+        )}
+        <div className="h-[320px] flex items-center justify-center overflow-hidden">
+          {children}
+        </div>
+      </div>
+      <div className="feature-caption">
+        <span className="feature-number">{number}</span>
+        <div>
+          <h3 className="feature-title">{title}</h3>
+          <p className="feature-desc">{description}</p>
+        </div>
+      </div>
+    </motion.div>
   );
 }
