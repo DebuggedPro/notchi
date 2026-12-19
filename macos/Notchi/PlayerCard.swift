@@ -9,13 +9,15 @@ struct PlayerCard: View {
     private var content: PlayerContent { model.playerContent }
     private var chrome: Chrome {
         if style == .island {
-            return Chrome.forAppearance(.dark, lightWallpaper: false)
+            return Chrome.forAppearance(.matteBlack, lightWallpaper: false)
         }
         if style == .lock {
             return Chrome.forAppearance(.liquidGlass, lightWallpaper: model.lightWallpaper)
         }
         return Chrome.forAppearance(content.appearance, lightWallpaper: false)
     }
+
+    @State private var artTilt: Double = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: style == .mini ? 6 : 8) {
@@ -27,7 +29,7 @@ struct PlayerCard: View {
                             .font(.system(size: style == .mini ? 12 : 13.5, weight: .semibold))
                             .lineLimit(1)
                         Spacer(minLength: 6)
-                        if style != .island || content.appearance != .dark {
+                        if style != .island || content.appearance.usesLiquidGlass {
                             WaveformView(samples: content.waveform, color: chrome.ink)
                                 .frame(width: 46, height: 16)
                         }
@@ -69,6 +71,25 @@ struct PlayerCard: View {
 
     private var art: some View {
         ArtworkView(image: model.artwork, side: style == .mini ? 36 : 48)
+            .overlay {
+                if style == .island {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.35), .white.opacity(0.02), .white.opacity(0.18)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.9
+                        )
+                }
+            }
+            .rotation3DEffect(.degrees(style == .island ? artTilt : 0), axis: (x: 0.15, y: 1, z: 0), perspective: 0.55)
+            .onHover { hovering in
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+                    artTilt = hovering ? 9 : 0
+                }
+            }
             .gesture(DragGesture(minimumDistance: 12).onEnded { value in
                 if value.translation.width > 36 { model.player.previous() }
                 if value.translation.width < -36 { model.player.next() }

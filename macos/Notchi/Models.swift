@@ -11,15 +11,41 @@ enum BuildInfo {
 
 enum AppearanceKind: String, Codable, CaseIterable, Identifiable {
     case liquidGlass
+    case matteBlack
     case light
-    case dark
+
     var id: String { rawValue }
     var title: String {
         switch self {
         case .liquidGlass: return "Liquid Glass"
+        case .matteBlack: return "Matte Black"
         case .light: return "Light"
-        case .dark: return "Dark"
         }
+    }
+
+    /// Primary notch chrome choices (Liquid Glass / Matte Black).
+    static var notchChoices: [AppearanceKind] { [.liquidGlass, .matteBlack] }
+
+    var usesLiquidGlass: Bool {
+        switch self {
+        case .liquidGlass, .light: return true
+        case .matteBlack: return false
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "liquidGlass": self = .liquidGlass
+        case "matteBlack", "dark": self = .matteBlack
+        case "light": self = .light
+        default: self = .liquidGlass
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -214,7 +240,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .ai: return "AI"
         case .media: return "Media"
         case .portal: return "Portal"
-        case .settings: return "⚙"
+        case .settings: return "Settings"
         }
     }
 
@@ -225,9 +251,12 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .ai: return "sparkles"
         case .media: return "music.note"
         case .portal: return "iphone"
-        case .settings: return "gearshape.fill"
+        case .settings: return "gearshape"
         }
     }
+
+    /// Settings uses a label-only pill so it does not duplicate the header gear.
+    var showsSymbolInTabBar: Bool { self != .settings }
 }
 
 enum WorkloadLevel: String, Equatable {
@@ -248,6 +277,13 @@ enum WorkloadLevel: String, Equatable {
         case .heavy: return "red"
         }
     }
+}
+
+struct CPUSample: Identifiable, Equatable {
+    var id: Date { date }
+    var date: Date
+    var cpuPercent: Double
+    var memoryPercent: Double
 }
 
 struct TopCPUApp: Identifiable, Equatable {
@@ -305,6 +341,18 @@ struct ActivityFeedItem: Identifiable, Equatable {
     var timestamp: Date
 }
 
+struct OllamaModelInfo: Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var sizeBytes: Int64
+    var sizeLabel: String {
+        let gb = Double(sizeBytes) / 1_073_741_824
+        if gb >= 0.1 { return String(format: "%.1f GB", gb) }
+        let mb = Double(sizeBytes) / 1_048_576
+        return String(format: "%.0f MB", mb)
+    }
+}
+
 struct AIAgentStatus: Identifiable, Equatable {
     var id: String
     var name: String
@@ -321,6 +369,7 @@ struct AIAgentStatus: Identifiable, Equatable {
     var bundleIdentifier: String?
     var working: Bool
     var started: Date?
+    var ollamaModels: [OllamaModelInfo] = []
 
     var tokenSummary: String {
         if tokenTelemetryAvailable, let total = totalTokens {
@@ -330,8 +379,8 @@ struct AIAgentStatus: Identifiable, Equatable {
             }
             return "\(totalText) tokens"
         }
-        if tokenTelemetryAvailable == false && working {
-            return "Token telemetry: local logs not found"
+        if working || state == "Running" || state == "Active" {
+            return "Live · no local token log"
         }
         return detail
     }

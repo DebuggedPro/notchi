@@ -3,13 +3,17 @@ import Darwin
 import EventKit
 import Foundation
 
-// MARK: - Top CPU apps
+// MARK: - Top CPU apps (native Darwin — no Process /bin/ps)
 
 @MainActor
 final class TopCPUAppsMonitor {
     unowned let model: AppModel
     private var timer: Timer?
     private var inFlight = false
+    private let queue = DispatchQueue(label: "com.notchi.cpu.sampler", qos: .utility)
+    private var previousSystemTicks: [UInt32]?
+    private var previousTaskCPU: [Int: UInt64] = [:]
+    private var previousSampleAt: Date?
 
     init(model: AppModel) {
         self.model = model
@@ -17,10 +21,14 @@ final class TopCPUAppsMonitor {
 
     func start() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.sample() }
+        // Seed chart history synchronously so the sparkline paints before the first Darwin tick.
+        if model.cpuHistory.isEmpty {
+            model.cpuHistory = [CPUSample(date: Date(), cpuPercent: max(model.cpu, 6), memoryPercent: max(model.memoryPressurePercent, 35))]
         }
         sample()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.sample() }
+        }
     }
 
     func stop() {
@@ -31,124 +39,207 @@ final class TopCPUAppsMonitor {
     private func sample() {
         guard !inFlight else { return }
         inFlight = true
-        let selfPID = ProcessInfo.processInfo.processIdentifier
-        Task.detached(priority: .utility) { [weak self] in
-            let rows = TopCPUAppsSampler.read()
-            let gui = await MainActor.run { NSWorkspace.shared.runningApplications }
-            let mapped = TopCPUAppsSampler.aggregate(rows: rows, guiApps: gui, excludingPID: selfPID)
-            await MainActor.run {
-                self?.inFlight = false
-                self?.model.topCPUApps = mapped
-                self?.model.rebuildActivityFeed()
+        let selfPID = Int(ProcessInfo.processInfo.processIdentifier)
+        let apps: [(pid: Int, name: String, bundleID: String?, isAccessory: Bool)] = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular || $0.activationPolicy == .accessory }
+            .compactMap { app in
+                let name = app.localizedName ?? ""
+                if name.localizedCaseInsensitiveContains("Notchi") { return nil }
+                return (
+                    pid: Int(app.processIdentifier),
+                    name: name.isEmpty ? "App" : name,
+                    bundleID: app.bundleIdentifier,
+                    isAccessory: app.activationPolicy == .accessory
+                )
+            }
+        let prevSystem = previousSystemTicks
+        let prevTasks = previousTaskCPU
+        let prevAt = previousSampleAt
+
+        queue.async { [weak self] in
+            let system = DarwinCPU.systemLoad(previous: prevSystem)
+            let taskSnap = DarwinCPU.taskSamples(for: apps.map(\.pid), previous: prevTasks, previousAt: prevAt)
+            let memoryPercent = DarwinCPU.memoryPressurePercent()
+
+            var ranked: [TopCPUApp] = []
+            for app in apps {
+                guard app.pid != selfPID else { continue }
+                let stats = taskSnap.byPID[app.pid]
+                let cpu = stats?.cpuPercent ?? 0
+                let memoryMB = stats?.memoryMB ?? 0
+                ranked.append(TopCPUApp(
+                    id: app.pid,
+                    name: app.name,
+                    bundleIdentifier: app.bundleID,
+                    cpuPercent: cpu,
+                    memoryMB: memoryMB,
+                    isGUI: !app.isAccessory
+                ))
+            }
+
+            // First tick: no CPU deltas yet — rank by resident memory so the list fills instantly.
+            if prevTasks.isEmpty {
+                ranked.sort { $0.memoryMB > $1.memoryMB }
+            } else {
+                ranked.sort { $0.cpuPercent > $1.cpuPercent }
+            }
+            let top = Array(ranked.prefix(8))
+            let now = Date()
+            let sample = CPUSample(date: now, cpuPercent: system.percent, memoryPercent: memoryPercent)
+
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.inFlight = false
+                self.previousSystemTicks = system.ticks
+                self.previousTaskCPU = taskSnap.rawCPU
+                self.previousSampleAt = now
+                self.model.cpu = system.percent
+                self.model.memoryPressurePercent = memoryPercent
+                self.model.memoryMB = Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576 * (memoryPercent / 100)
+                self.model.topCPUApps = top
+                var history = self.model.cpuHistory
+                history.append(sample)
+                if history.count > 30 { history.removeFirst(history.count - 30) }
+                self.model.cpuHistory = history
+                self.model.rebuildActivityFeed()
             }
         }
     }
 }
 
-enum TopCPUAppsSampler {
-    struct RawRow {
-        var pid: Int
-        var cpu: Double
-        var rssKB: Double
-        var comm: String
+enum DarwinCPU {
+    struct SystemLoad {
+        var percent: Double
+        var ticks: [UInt32]
     }
 
-    static func read() -> [RawRow] {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-eo", "pid=,pcpu=,rss=,comm="]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = Pipe()
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return []
-        }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        guard let text = String(data: data, encoding: .utf8) else { return [] }
-        var rows: [RawRow] = []
-        for line in text.split(separator: "\n") {
-            let parts = line.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-            guard parts.count >= 4,
-                  let pid = Int(parts[0]),
-                  let cpu = Double(parts[1]),
-                  let rss = Double(parts[2]) else { continue }
-            let comm = parts.dropFirst(3).joined(separator: " ")
-            if cpu <= 0.05 { continue }
-            rows.append(RawRow(pid: pid, cpu: cpu, rssKB: rss, comm: comm))
-        }
-        return rows
+    struct TaskSample {
+        var cpuPercent: Double
+        var memoryMB: Double
     }
 
-    static func aggregate(rows: [RawRow], guiApps: [NSRunningApplication], excludingPID: Int32) -> [TopCPUApp] {
-        var byPID: [Int: NSRunningApplication] = [:]
-        for app in guiApps where app.activationPolicy == .regular {
-            byPID[Int(app.processIdentifier)] = app
+    struct TaskSnapshot {
+        var byPID: [Int: TaskSample]
+        var rawCPU: [Int: UInt64]
+    }
+
+    static func systemLoad(previous: [UInt32]?) -> SystemLoad {
+        var cpuCount: natural_t = 0
+        var infoArray: processor_info_array_t?
+        var infoCount: mach_msg_type_number_t = 0
+        let kr = host_processor_info(
+            mach_host_self(),
+            PROCESSOR_CPU_LOAD_INFO,
+            &cpuCount,
+            &infoArray,
+            &infoCount
+        )
+        guard kr == KERN_SUCCESS, let infoArray, cpuCount > 0 else {
+            return SystemLoad(percent: 0, ticks: previous ?? [])
+        }
+        defer {
+            let size = vm_size_t(infoCount) * vm_size_t(MemoryLayout<integer_t>.size)
+            vm_deallocate(mach_task_self_, vm_address_t(bitPattern: infoArray), size)
         }
 
-        struct Bucket {
-            var pid: Int
-            var name: String
-            var bundleID: String?
-            var cpu: Double
-            var memoryMB: Double
-            var isGUI: Bool
+        // CPU_STATE_MAX == 4 (user, system, idle, nice) per logical CPU.
+        let statesPerCPU = 4
+        let values = UnsafeBufferPointer(start: infoArray, count: Int(infoCount))
+        var ticks: [UInt32] = []
+        ticks.reserveCapacity(Int(cpuCount) * statesPerCPU)
+        for cpuIndex in 0..<Int(cpuCount) {
+            let base = cpuIndex * statesPerCPU
+            guard base + 3 < values.count else { break }
+            ticks.append(UInt32(bitPattern: values[base]))
+            ticks.append(UInt32(bitPattern: values[base + 1]))
+            ticks.append(UInt32(bitPattern: values[base + 2]))
+            ticks.append(UInt32(bitPattern: values[base + 3]))
         }
 
-        var buckets: [String: Bucket] = [:]
-        for row in rows where row.pid != Int(excludingPID) {
-            if let app = byPID[row.pid] {
-                let key = app.bundleIdentifier ?? "pid-\(row.pid)"
-                let name = app.localizedName ?? URL(fileURLWithPath: row.comm).lastPathComponent
-                if name.localizedCaseInsensitiveContains("Notchi") { continue }
-                var bucket = buckets[key] ?? Bucket(
-                    pid: row.pid,
-                    name: name,
-                    bundleID: app.bundleIdentifier,
-                    cpu: 0,
-                    memoryMB: 0,
-                    isGUI: true
-                )
-                bucket.cpu += row.cpu
-                bucket.memoryMB += row.rssKB / 1024
-                if row.cpu > (buckets[key]?.cpu ?? 0) { bucket.pid = row.pid }
-                buckets[key] = bucket
-            } else {
-                // Keep major non-daemon helpers that still show meaningful CPU.
-                let base = URL(fileURLWithPath: row.comm).lastPathComponent
-                if base.hasPrefix(".") || base.hasSuffix("d") || base == "kernel_task" { continue }
-                if row.cpu < 8 { continue }
-                let key = "proc-\(base)"
-                var bucket = buckets[key] ?? Bucket(
-                    pid: row.pid,
-                    name: base,
-                    bundleID: nil,
-                    cpu: 0,
-                    memoryMB: 0,
-                    isGUI: false
-                )
-                bucket.cpu += row.cpu
-                bucket.memoryMB += row.rssKB / 1024
-                buckets[key] = bucket
+        guard let previous, previous.count == ticks.count, !previous.isEmpty else {
+            // Seed: return a gentle non-zero so the sparkline draws immediately.
+            return SystemLoad(percent: 8, ticks: ticks)
+        }
+
+        var dUser: UInt64 = 0
+        var dSystem: UInt64 = 0
+        var dIdle: UInt64 = 0
+        var dNice: UInt64 = 0
+        for index in stride(from: 0, to: ticks.count, by: 4) {
+            dUser += UInt64(ticks[index] &- previous[index])
+            dSystem += UInt64(ticks[index + 1] &- previous[index + 1])
+            dIdle += UInt64(ticks[index + 2] &- previous[index + 2])
+            dNice += UInt64(ticks[index + 3] &- previous[index + 3])
+        }
+        let total = dUser + dSystem + dIdle + dNice
+        guard total > 0 else {
+            return SystemLoad(percent: 0, ticks: ticks)
+        }
+        let busy = Double(dUser + dSystem + dNice)
+        let percent = min(100, max(0, busy / Double(total) * 100))
+        return SystemLoad(percent: percent, ticks: ticks)
+    }
+
+    static func taskSamples(for pids: [Int], previous: [Int: UInt64], previousAt: Date?) -> TaskSnapshot {
+        let elapsed = max(0.001, Date().timeIntervalSince(previousAt ?? Date()))
+        let cpuCount = max(1.0, Double(ProcessInfo.processInfo.processorCount))
+        var byPID: [Int: TaskSample] = [:]
+        var rawCPU: [Int: UInt64] = [:]
+        for pid in pids {
+            var info = proc_taskinfo()
+            let size = Int32(MemoryLayout<proc_taskinfo>.size)
+            // PROC_PIDTASKINFO == 4
+            let result = proc_pidinfo(Int32(pid), 4, 0, &info, size)
+            guard result == size else { continue }
+            let total = UInt64(info.pti_total_user) &+ UInt64(info.pti_total_system)
+            rawCPU[pid] = total
+            let memoryMB = Double(info.pti_resident_size) / 1_048_576
+            var cpuPercent = 0.0
+            if let prior = previous[pid], total >= prior {
+                // pti_total_* are nanoseconds on Darwin.
+                let delta = Double(total - prior)
+                cpuPercent = min(100 * cpuCount, max(0, (delta / (elapsed * 1_000_000_000)) * 100))
+            }
+            byPID[pid] = TaskSample(cpuPercent: cpuPercent, memoryMB: memoryMB)
+        }
+        return TaskSnapshot(byPID: byPID, rawCPU: rawCPU)
+    }
+
+    static func memoryPressurePercent() -> Double {
+        var stats = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
+        let result = withUnsafeMutablePointer(to: &stats) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
+                host_statistics64(mach_host_self(), HOST_VM_INFO64, rebound, &count)
             }
         }
+        guard result == KERN_SUCCESS else { return 0 }
+        let active = Double(stats.active_count)
+        let inactive = Double(stats.inactive_count)
+        let wired = Double(stats.wire_count)
+        let free = Double(stats.free_count)
+        let speculative = Double(stats.speculative_count)
+        let compressor = Double(stats.compressor_page_count)
+        let used = active + wired + compressor
+        let total = used + inactive + free + speculative
+        guard total > 0 else { return 0 }
+        return min(100, max(0, used / total * 100))
+    }
 
-        return buckets.values
-            .filter { $0.isGUI || $0.cpu >= 12 }
-            .sorted { $0.cpu > $1.cpu }
-            .prefix(8)
-            .map {
-                TopCPUApp(
-                    id: $0.pid,
-                    name: $0.name,
-                    bundleIdentifier: $0.bundleID,
-                    cpuPercent: $0.cpu,
-                    memoryMB: $0.memoryMB,
-                    isGUI: $0.isGUI
-                )
-            }
+    /// Convenience for AI / other monitors: one-shot PID CPU+RAM via Darwin.
+    static func samplePID(_ pid: Int, previous: UInt64?, elapsed: TimeInterval) -> (cpu: Double, memoryMB: Double, raw: UInt64) {
+        var info = proc_taskinfo()
+        let size = Int32(MemoryLayout<proc_taskinfo>.size)
+        let result = proc_pidinfo(Int32(pid), 4, 0, &info, size)
+        guard result == size else { return (0, 0, previous ?? 0) }
+        let total = UInt64(info.pti_total_user) &+ UInt64(info.pti_total_system)
+        let memoryMB = Double(info.pti_resident_size) / 1_048_576
+        var cpu = 0.0
+        if let previous, total >= previous, elapsed > 0 {
+            let delta = Double(total - previous)
+            cpu = min(400, max(0, (delta / (elapsed * 1_000_000_000)) * 100))
+        }
+        return (cpu, memoryMB, total)
     }
 }
 
@@ -359,7 +450,7 @@ final class TodayOverviewMonitor {
     }
 }
 
-// MARK: - AI agents
+// MARK: - AI agents (NSWorkspace + Darwin PIDs + Ollama API)
 
 @MainActor
 final class AIAgentsMonitor {
@@ -367,6 +458,9 @@ final class AIAgentsMonitor {
     private var timer: Timer?
     private var processStarts: [String: Date] = [:]
     private var inFlight = false
+    private let queue = DispatchQueue(label: "com.notchi.ai.scanner", qos: .utility)
+    private var previousTaskCPU: [Int: UInt64] = [:]
+    private var previousSampleAt: Date?
 
     init(model: AppModel) {
         self.model = model
@@ -389,28 +483,48 @@ final class AIAgentsMonitor {
         guard !inFlight else { return }
         inFlight = true
         let gui = NSWorkspace.shared.runningApplications
-        Task.detached(priority: .utility) { [weak self] in
-            let detections = AIAgentDetector.detect(guiApps: gui)
-            let enriched = detections.map { detection -> AIAgentStatus in
+        let prevCPU = previousTaskCPU
+        let prevAt = previousSampleAt
+
+        queue.async { [weak self] in
+            let detections = AIAgentDetector.detect(guiApps: gui, previousCPU: prevCPU, previousAt: prevAt)
+            let ollamaModels = OllamaLocalAPI.activeModels()
+            var nextRawCPU = prevCPU
+            let enriched = detections.compactMap { detection -> AIAgentStatus? in
+                guard detection.running else { return nil }
+                for (pid, raw) in detection.rawCPUByPID {
+                    nextRawCPU[pid] = raw
+                }
                 let telemetry = AITokenTelemetry.read(for: detection.id)
-                let working = detection.running && (telemetry.activeRecently || detection.cpuPercent > 3 || detection.forceActive)
+                let hasModels = detection.id == "ollama" && !ollamaModels.isEmpty
+                let working = detection.running && (
+                    telemetry.activeRecently
+                    || detection.cpuPercent > 3
+                    || detection.forceActive
+                    || hasModels
+                )
                 let state: String
                 if working && telemetry.thinking {
                     state = "Thinking"
                 } else if working {
                     state = detection.cpuPercent > 12 ? "Active" : "Running"
                 } else if detection.running {
-                    state = "Idle"
+                    state = "Running"
                 } else {
                     state = "Offline"
+                }
+                var activity = telemetry.activity.isEmpty ? detection.activity : telemetry.activity
+                if detection.id == "ollama", !ollamaModels.isEmpty {
+                    let names = ollamaModels.map(\.name).joined(separator: ", ")
+                    activity = names
                 }
                 return AIAgentStatus(
                     id: detection.id,
                     name: detection.name,
                     symbol: detection.symbol,
                     state: state,
-                    activity: telemetry.activity.isEmpty ? detection.activity : telemetry.activity,
-                    detail: working ? "Live session" : (detection.running ? "Idle" : "Not running"),
+                    activity: activity,
+                    detail: working ? "Live session" : "Running",
                     inputTokens: telemetry.inputTokens,
                     outputTokens: telemetry.outputTokens,
                     totalTokens: telemetry.totalTokens,
@@ -419,16 +533,19 @@ final class AIAgentsMonitor {
                     memoryMB: detection.memoryMB,
                     bundleIdentifier: detection.bundleIdentifier,
                     working: working,
-                    started: nil
+                    started: nil,
+                    ollamaModels: detection.id == "ollama" ? ollamaModels : []
                 )
             }
-            await MainActor.run {
+
+            DispatchQueue.main.async {
                 guard let self else { return }
                 self.inFlight = false
-                var next = enriched.filter { $0.working || ($0.state != "Offline" && $0.cpuPercent > 0.5) || $0.tokenTelemetryAvailable }
-                // Keep recently finished agents briefly visible via coding bridge.
+                self.previousTaskCPU = nextRawCPU
+                self.previousSampleAt = Date()
+                var next = enriched
                 for index in next.indices {
-                    if next[index].working {
+                    if next[index].working || next[index].state == "Running" || next[index].state == "Active" {
                         if self.processStarts[next[index].id] == nil {
                             self.processStarts[next[index].id] = Date()
                         }
@@ -468,37 +585,41 @@ struct AIDetection {
     var cpuPercent: Double
     var memoryMB: Double
     var bundleIdentifier: String?
+    var rawCPUByPID: [Int: UInt64] = [:]
 }
 
 enum AIAgentDetector {
-    private static let catalog: [(id: String, name: String, symbol: String, bundles: [String], processNames: [String])] = [
-        ("cursor", "Cursor", "chevron.left.forwardslash.chevron.right", ["com.todesktop.230313mzl4w4u92", "com.cursor.Cursor"], ["Cursor", "cursor"]),
-        ("grok", "Grok", "sparkles", ["ai.x.grok", "com.xai.grok", "com.x.grok"], ["Grok", "Grok Bot", "grok"]),
-        ("claude", "Claude", "brain", ["com.anthropic.claudefordesktop", "com.anthropic.claude"], ["Claude", "claude"]),
-        ("codex", "Codex", "terminal", ["com.openai.codex"], ["codex", "Codex"]),
-        ("chatgpt", "ChatGPT", "bubble.left.and.bubble.right", ["com.openai.chat"], ["ChatGPT"]),
-        ("ollama", "Ollama", "circle.hexagongrid.fill", ["com.ollama.ollama"], ["ollama", "Ollama"])
+    private static let catalog: [(id: String, name: String, symbol: String, needles: [String])] = [
+        ("grok", "Grok", "sparkles", ["grok", "xai"]),
+        ("chatgpt", "ChatGPT", "bubble.left.and.bubble.right", ["chatgpt", "com.openai.chat"]),
+        ("ollama", "Ollama", "circle.hexagongrid.fill", ["ollama", "com.electron.ollama", "com.ollama.ollama"]),
+        ("cursor", "Cursor", "chevron.left.forwardslash.chevron.right", ["cursor", "com.todesktop.230313mzl4w4u92"]),
+        ("claude", "Claude", "brain", ["claude", "com.anthropic.claudefordesktop"]),
+        ("codex", "Codex", "terminal", ["codex"])
     ]
 
-    static func detect(guiApps: [NSRunningApplication]) -> [AIDetection] {
-        let cpuRows = TopCPUAppsSampler.read()
-        var cpuByPID: [Int: (cpu: Double, rss: Double)] = [:]
-        for row in cpuRows {
-            cpuByPID[row.pid] = (row.cpu, row.rssKB / 1024)
-        }
-
+    static func detect(
+        guiApps: [NSRunningApplication],
+        previousCPU: [Int: UInt64],
+        previousAt: Date?
+    ) -> [AIDetection] {
+        let elapsed = max(0.001, Date().timeIntervalSince(previousAt ?? Date()))
         let processHits = ProcessList.aiMatches()
         var results: [AIDetection] = []
 
         for entry in catalog {
+            // Signal 1: NSWorkspace (regular + accessory / menu-bar apps).
             let apps = guiApps.filter { app in
-                let bundle = app.bundleIdentifier ?? ""
-                let name = app.localizedName ?? ""
-                if entry.bundles.contains(where: { bundle.localizedCaseInsensitiveContains($0) || $0.localizedCaseInsensitiveContains(bundle) }) {
-                    return true
+                let policy = app.activationPolicy
+                guard policy == .regular || policy == .accessory else { return false }
+                let bundle = (app.bundleIdentifier ?? "").lowercased()
+                let name = (app.localizedName ?? "").lowercased()
+                return entry.needles.contains { needle in
+                    let key = needle.lowercased()
+                    return name.contains(key) || bundle.contains(key)
                 }
-                return entry.processNames.contains { name.localizedCaseInsensitiveContains($0) }
             }
+            // Signal 2: Darwin process scan (CLI / daemons).
             let proc = processHits.first { $0.id == entry.id }
             let running = !apps.isEmpty || proc != nil
             guard running else {
@@ -511,7 +632,7 @@ enum AIAgentDetector {
                     activity: "",
                     cpuPercent: 0,
                     memoryMB: 0,
-                    bundleIdentifier: entry.bundles.first
+                    bundleIdentifier: nil
                 ))
                 continue
             }
@@ -519,35 +640,34 @@ enum AIAgentDetector {
             var cpu = 0.0
             var memory = 0.0
             var bundleID = apps.first?.bundleIdentifier
+            var rawCPUByPID: [Int: UInt64] = [:]
+            var seenPIDs = Set<Int>()
+
             for app in apps {
                 let pid = Int(app.processIdentifier)
-                if let stats = cpuByPID[pid] {
-                    cpu += stats.cpu
-                    memory += stats.rss
-                }
+                seenPIDs.insert(pid)
+                let sample = DarwinCPU.samplePID(pid, previous: previousCPU[pid], elapsed: elapsed)
+                cpu += sample.cpu
+                memory += sample.memoryMB
+                rawCPUByPID[pid] = sample.raw
                 bundleID = app.bundleIdentifier ?? bundleID
             }
-            if let proc {
-                // Prefer process name path CPU if GUI PID missing.
-                if cpu < 0.1 {
-                    cpu = max(cpu, 1)
-                }
-                _ = proc
+
+            if let procPID = proc?.pid, !seenPIDs.contains(procPID) {
+                let sample = DarwinCPU.samplePID(procPID, previous: previousCPU[procPID], elapsed: elapsed)
+                cpu += sample.cpu
+                memory += sample.memoryMB
+                rawCPUByPID[procPID] = sample.raw
             }
 
             let activity: String
-            if entry.id == "cursor" {
-                activity = "Coding agent"
-            } else if entry.id == "claude" {
-                activity = "Claude session"
-            } else if entry.id == "codex" {
-                activity = "Codex CLI"
-            } else if entry.id == "grok" {
-                activity = "Grok session"
-            } else if entry.id == "ollama" {
-                activity = "Local model"
-            } else {
-                activity = "Chat session"
+            switch entry.id {
+            case "cursor": activity = "Coding agent"
+            case "claude": activity = "Claude session"
+            case "codex": activity = "Codex CLI"
+            case "grok": activity = "Grok session"
+            case "ollama": activity = "Local model"
+            default: activity = "Chat session"
             }
 
             results.append(AIDetection(
@@ -555,14 +675,42 @@ enum AIAgentDetector {
                 name: entry.name,
                 symbol: entry.symbol,
                 running: true,
-                forceActive: proc != nil,
+                forceActive: proc != nil || !apps.isEmpty,
                 activity: activity,
                 cpuPercent: cpu,
                 memoryMB: memory,
-                bundleIdentifier: bundleID
+                bundleIdentifier: bundleID,
+                rawCPUByPID: rawCPUByPID
             ))
         }
         return results
+    }
+}
+
+enum OllamaLocalAPI {
+    static func activeModels() -> [OllamaModelInfo] {
+        guard let url = URL(string: "http://127.0.0.1:11434/api/ps") else { return [] }
+        var request = URLRequest(url: url, timeoutInterval: 0.6)
+        request.httpMethod = "GET"
+        let semaphore = DispatchSemaphore(value: 0)
+        var models: [OllamaModelInfo] = []
+        let task = URLSession.shared.dataTask(with: request) { data, _, _ in
+            defer { semaphore.signal() }
+            guard let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let list = json["models"] as? [[String: Any]] else { return }
+            for item in list {
+                let name = (item["name"] as? String) ?? (item["model"] as? String) ?? ""
+                guard !name.isEmpty else { continue }
+                let size = (item["size"] as? NSNumber)?.int64Value
+                    ?? (item["size_vram"] as? NSNumber)?.int64Value
+                    ?? 0
+                models.append(OllamaModelInfo(name: name, sizeBytes: size))
+            }
+        }
+        task.resume()
+        _ = semaphore.wait(timeout: .now() + 0.65)
+        return models
     }
 }
 
@@ -738,34 +886,52 @@ enum AITokenTelemetry {
     }
 }
 
+struct AIProcessHit {
+    var id: String
+    var name: String
+    var pid: Int
+}
+
 extension ProcessList {
-    static func aiMatches() -> [ListedProcess] {
+    /// Signal 2: native Darwin process scan via proc_listallpids + proc_name.
+    static func aiMatches() -> [AIProcessHit] {
         let count = 4096
         var pids = [pid_t](repeating: 0, count: count)
+        // PROC_ALL_PIDS == 1
         let bytes = proc_listpids(1, 0, &pids, Int32(count * MemoryLayout<pid_t>.size))
         let available = max(0, Int(bytes) / MemoryLayout<pid_t>.size)
-        var found: [ListedProcess] = []
+        var found: [AIProcessHit] = []
         for index in 0..<available {
             let pid = pids[index]
             if pid == 0 { continue }
+            var nameBuf = [CChar](repeating: 0, count: 256)
+            let nameLen = proc_name(pid, &nameBuf, UInt32(nameBuf.count))
+            let procName = nameLen > 0 ? String(cString: nameBuf).lowercased() : ""
             var path = [CChar](repeating: 0, count: 1024)
-            let length = proc_pidpath(pid, &path, UInt32(path.count))
-            if length <= 0 { continue }
-            let full = String(cString: path)
-            let base = URL(fileURLWithPath: full).lastPathComponent.lowercased()
-            if base == "claude" || full.contains("/.claude/") {
-                found.append(ListedProcess(id: "claude", name: "Claude"))
-            } else if base == "codex" || full.contains("/.codex/") {
-                found.append(ListedProcess(id: "codex", name: "Codex"))
-            } else if base.contains("cursor") || full.lowercased().contains("cursor") {
-                found.append(ListedProcess(id: "cursor", name: "Cursor"))
-            } else if base.contains("ollama") {
-                found.append(ListedProcess(id: "ollama", name: "Ollama"))
-            } else if base.contains("grok") {
-                found.append(ListedProcess(id: "grok", name: "Grok"))
+            let pathLen = proc_pidpath(pid, &path, UInt32(path.count))
+            let full = pathLen > 0 ? String(cString: path).lowercased() : ""
+            let base = full.isEmpty ? procName : URL(fileURLWithPath: full).lastPathComponent.lowercased()
+            let haystack = "\(procName) \(base) \(full)"
+
+            let hit: AIProcessHit?
+            if haystack.contains("claude") {
+                hit = AIProcessHit(id: "claude", name: "Claude", pid: Int(pid))
+            } else if haystack.contains("codex") {
+                hit = AIProcessHit(id: "codex", name: "Codex", pid: Int(pid))
+            } else if haystack.contains("cursor-agent") || haystack.contains("cursor") {
+                hit = AIProcessHit(id: "cursor", name: "Cursor", pid: Int(pid))
+            } else if haystack.contains("ollama") {
+                hit = AIProcessHit(id: "ollama", name: "Ollama", pid: Int(pid))
+            } else if haystack.contains("grok") || haystack.contains("xai") {
+                hit = AIProcessHit(id: "grok", name: "Grok", pid: Int(pid))
+            } else if haystack.contains("chatgpt") {
+                hit = AIProcessHit(id: "chatgpt", name: "ChatGPT", pid: Int(pid))
+            } else {
+                hit = nil
             }
+            if let hit { found.append(hit) }
         }
-        var unique: [ListedProcess] = []
+        var unique: [AIProcessHit] = []
         for item in found where !unique.contains(where: { $0.id == item.id }) {
             unique.append(item)
         }

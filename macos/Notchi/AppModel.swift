@@ -74,6 +74,8 @@ final class AppModel: ObservableObject {
     @Published var page: SettingsPage = .media
     @Published var notchTab: NotchTab = .today
     @Published var topCPUApps: [TopCPUApp] = []
+    @Published var cpuHistory: [CPUSample] = []
+    @Published var memoryPressurePercent: Double = 0
     @Published var todayOverview = TodayOverview()
     @Published var activityFeed: [ActivityFeedItem] = []
     @Published var aiAgents: [AIAgentStatus] = []
