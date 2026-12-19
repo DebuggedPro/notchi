@@ -241,7 +241,7 @@ export default function HowItWorksPage() {
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/#download" className="btn-blue">
-                <AppleIcon className="w-4 h-5" />
+                <AppleIcon className="w-4 h-5 shrink-0" />
                 Download Notchi
               </Link>
               <Link href="/docs" className="btn-white">

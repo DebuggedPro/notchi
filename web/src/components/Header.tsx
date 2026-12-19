@@ -148,7 +148,7 @@ export default function Header() {
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <ActivityBars active={soundActive} onClick={handleSoundToggle} />
             <Link href="/#download" className="btn-black-pill">
-              <AppleIcon className="w-3.5 h-4" />
+              <AppleIcon className="w-3.5 h-4 shrink-0" />
               <span>Download Notchi</span>
               <span className="ml-0.5">→</span>
             </Link>
@@ -220,7 +220,7 @@ export default function Header() {
                 className="btn-blue mt-3 text-center"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <AppleIcon className="w-3.5 h-4" />
+                <AppleIcon className="w-3.5 h-4 shrink-0" />
                 Download Notchi
               </Link>
             </nav>

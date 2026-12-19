@@ -136,7 +136,7 @@ export default function ChangelogPage() {
                     href="https://github.com/DebuggedPro/notchi/releases/download/v0.1.1/Notchi-macOS.zip"
                     className="btn-blue inline-flex"
                   >
-                    <AppleIcon className="w-4 h-5" />
+                    <AppleIcon className="w-4 h-5 shrink-0" />
                     Download v{release.version}
                   </a>
                 </div>

@@ -411,7 +411,7 @@ open Notchi.xcworkspace`}</pre>
                 className="btn-blue"
                 onClick={handleDownloadClick}
               >
-                <AppleIcon className="w-4 h-5" />
+                <AppleIcon className="w-4 h-5 shrink-0" />
                 Download for Mac
               </InteractiveButton>
               <InteractiveButton

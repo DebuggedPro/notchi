@@ -158,7 +158,7 @@ export default function Home() {
                 className="btn-blue"
                 onClick={handleDownloadClick}
               >
-                <AppleIcon className="w-4 h-5" />
+                <AppleIcon className="w-4 h-5 shrink-0" />
                 Download for Mac
               </InteractiveButton>
               <InteractiveButton
@@ -596,7 +596,7 @@ export default function Home() {
                 onClick={handleDownloadClick}
                 external
               >
-                <AppleIcon className="w-4 h-5" />
+                <AppleIcon className="w-4 h-5 shrink-0" />
                 Download for Mac
               </InteractiveButton>
               <InteractiveButton
